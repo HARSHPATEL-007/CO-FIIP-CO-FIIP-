@@ -286,7 +286,10 @@ export type GovernanceAction =
   | 'MANAGE_OPERATIONAL_RISK'
   | 'LOG_CREDIT_EVENT'
   | 'MANAGE_CLIENT_GOVERNANCE'
-  | 'REVIEW_MARKETING_AND_CONDUCT';
+  | 'REVIEW_MARKETING_AND_CONDUCT'
+  | 'MANAGE_WATCHLIST'
+  | 'MANAGE_API_PLATFORM'
+  | 'MANAGE_FEATURE_RELEASE';
 
 export interface PermissionCheck {
   allowed: boolean;
@@ -453,6 +456,41 @@ export function canPerformAction(
         return { allowed: true };
       }
       return { allowed: false, reason: `Only Compliance Officer or Executive may approve marketing materials or close conduct reports.` };
+
+    case 'MANAGE_WATCHLIST':
+      if (
+        role === UserRole.CreditAnalyst ||
+        role === UserRole.PortfolioManager ||
+        role === UserRole.RiskManager ||
+        role === UserRole.ComplianceOfficer ||
+        role === UserRole.Executive
+      ) {
+        return { allowed: true };
+      }
+      return { allowed: false, reason: `${role} cannot modify or approve issuer/security watchlist versions.` };
+
+    case 'MANAGE_API_PLATFORM':
+      if (
+        role === UserRole.DataEngineer ||
+        role === UserRole.Operations ||
+        role === UserRole.ComplianceOfficer ||
+        role === UserRole.Executive
+      ) {
+        return { allowed: true };
+      }
+      return { allowed: false, reason: `${role} cannot administer API gateway flags, rate limits, or external integrations.` };
+
+    case 'MANAGE_FEATURE_RELEASE':
+      if (
+        role === UserRole.RiskManager ||
+        role === UserRole.ComplianceOfficer ||
+        role === UserRole.Executive ||
+        role === UserRole.AIModelOwner ||
+        role === UserRole.DataEngineer
+      ) {
+        return { allowed: true };
+      }
+      return { allowed: false, reason: `${role} cannot promote, toggle, or roll back governed platform features.` };
   }
 }
 

@@ -3,6 +3,7 @@ import {
   Activity,
   Briefcase,
   FileText,
+  Globe,
   Layers,
   Repeat,
   ShieldCheck,
@@ -17,7 +18,8 @@ export type WorkspaceId =
   | 'portfolio'
   | 'trading'
   | 'risk'
-  | 'governance';
+  | 'governance'
+  | 'platform';
 
 const NAV_ITEMS: Array<{ id: WorkspaceId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'overview', label: 'Executive & ERM', icon: Activity },
@@ -27,6 +29,7 @@ const NAV_ITEMS: Array<{ id: WorkspaceId; label: string; icon: React.ComponentTy
   { id: 'trading', label: 'Trading & OMS', icon: Repeat },
   { id: 'risk', label: 'Risk & Stress Lab', icon: ShieldCheck },
   { id: 'governance', label: 'Data, AI & Reporting', icon: Database },
+  { id: 'platform', label: 'Platform, API & Scale', icon: Globe },
 ];
 
 export function Sidebar({

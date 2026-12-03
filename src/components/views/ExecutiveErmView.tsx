@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ClientRecord,
+  ErmRiskRegisterItem,
   EscalationMatrixTier,
   Mandate,
   OperatingCadenceTask,
@@ -27,8 +28,11 @@ export function ExecutiveErmView({
   riskAppetiteReviews = [],
   escalationMatrix = [],
   operatingCadence = [],
+  riskRegister = [],
   onExecuteCadenceTask,
   onRecordRiskAppetiteReview,
+  onAddRiskRegisterItem,
+  onUpdateRiskRegisterStatus,
   onApproveException,
   onRemediateException,
   onRaiseException,
@@ -45,8 +49,19 @@ export function ExecutiveErmView({
   riskAppetiteReviews?: RiskAppetiteReviewRecord[];
   escalationMatrix?: EscalationMatrixTier[];
   operatingCadence?: OperatingCadenceTask[];
+  riskRegister?: ErmRiskRegisterItem[];
   onExecuteCadenceTask?: (taskId: string) => void;
   onRecordRiskAppetiteReview?: (outcome: RiskAppetiteReviewRecord['outcome'], notes: string) => void;
+  onAddRiskRegisterItem?: (item: {
+    riskTitle: string;
+    category: ErmRiskRegisterItem['category'];
+    likelihood: ErmRiskRegisterItem['likelihood'];
+    impact: ErmRiskRegisterItem['impact'];
+    treatmentPlan: string;
+    linkedControl: string;
+    nextReviewDate: string;
+  }) => void;
+  onUpdateRiskRegisterStatus?: (riskId: string, status: ErmRiskRegisterItem['status']) => void;
   onApproveException: (exceptionId: string, rationale: string, controls: string, expiryDate: string) => void;
   onRemediateException: (exceptionId: string) => void;
   onRaiseException?: (exc: {
@@ -76,9 +91,25 @@ export function ExecutiveErmView({
   const [raiseRationale, setRaiseRationale] = useState('');
   const [raiseError, setRaiseError] = useState<string | null>(null);
 
+  // ERM Risk Register Intake (Sec 5.1)
+  const [showRiskForm, setShowRiskForm] = useState(false);
+  const [riskTitle, setRiskTitle] = useState('');
+  const [riskCategory, setRiskCategory] = useState<ErmRiskRegisterItem['category']>('Market & Liquidity');
+  const [riskLikelihood, setRiskLikelihood] = useState<ErmRiskRegisterItem['likelihood']>('Medium');
+  const [riskImpact, setRiskImpact] = useState<ErmRiskRegisterItem['impact']>('High');
+  const [riskTreatment, setRiskTreatment] = useState('');
+  const [riskControl, setRiskControl] = useState('LIM-CON-01 / CM-01 Pre-Trade');
+  const [riskNextReview, setRiskNextReview] = useState('2026-12-31');
+  const [riskFormError, setRiskFormError] = useState<string | null>(null);
+
   const filteredLimits = hierarchyFilter === 'ALL' ? limits : limits.filter((l) => l.hierarchyLevel === hierarchyFilter);
   const canAttestRiskAppetite =
     activeRole === UserRole.RiskManager || activeRole === UserRole.Executive || activeRole === UserRole.ComplianceOfficer;
+  const canManageErmRegister =
+    activeRole === UserRole.RiskManager ||
+    activeRole === UserRole.Executive ||
+    activeRole === UserRole.ComplianceOfficer ||
+    activeRole === UserRole.Operations;
 
   const selectedExc = exceptions.find((e) => e.id === selectedExcId) ?? null;
 
@@ -724,6 +755,254 @@ export function ExecutiveErmView({
           )}
         </div>
       )}
+
+      {/* Enterprise Risk Register (Blueprint Sec 5.1) */}
+      <Panel
+        title="Enterprise Risk Register (ERM Inventory &amp; Treatment)"
+        subtitle="Risk owners, likelihood/impact, residual severity, linked controls &amp; remediation tracking"
+        action={
+          onAddRiskRegisterItem && (
+            <button
+              type="button"
+              disabled={!canManageErmRegister}
+              title={!canManageErmRegister ? `${activeRole} has read-only access to the ERM Risk Register.` : undefined}
+              onClick={() => setShowRiskForm((v) => !v)}
+              className="px-3 py-1.5 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 rounded-md whitespace-nowrap"
+            >
+              {showRiskForm ? 'Close Intake' : '+ Add ERM Risk'}
+            </button>
+          )
+        }
+      >
+        {!canManageErmRegister && (
+          <div className="mb-3">
+            <PermissionNotice message={`${activeRole} has read-only visibility; Risk Manager, Operations, Compliance, or Executive may update the ERM Risk Register.`} />
+          </div>
+        )}
+
+        {showRiskForm && onAddRiskRegisterItem && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!riskTitle.trim() || !riskTreatment.trim()) {
+                setRiskFormError('Risk title and treatment plan are required.');
+                return;
+              }
+              setRiskFormError(null);
+              onAddRiskRegisterItem({
+                riskTitle: riskTitle.trim(),
+                category: riskCategory,
+                likelihood: riskLikelihood,
+                impact: riskImpact,
+                treatmentPlan: riskTreatment.trim(),
+                linkedControl: riskControl.trim() || 'ERM Board Policy',
+                nextReviewDate: riskNextReview,
+              });
+              setRiskTitle('');
+              setRiskTreatment('');
+              setShowRiskForm(false);
+            }}
+            className="mb-4 p-3.5 bg-slate-50 border border-slate-200 rounded-md space-y-3 text-xs"
+          >
+            {riskFormError && (
+              <div role="alert" className="p-2 bg-red-50 border border-red-200 rounded text-red-800">
+                {riskFormError}
+              </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="md:col-span-2">
+                <label htmlFor="erm-risk-title" className="block font-medium text-slate-700 mb-1">
+                  Enterprise Risk Title
+                </label>
+                <input
+                  id="erm-risk-title"
+                  type="text"
+                  required
+                  value={riskTitle}
+                  onChange={(e) => setRiskTitle(e.target.value)}
+                  placeholder="e.g. Sovereign curve convexity mismatch during year-end auction..."
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                />
+              </div>
+              <div>
+                <label htmlFor="erm-risk-category" className="block font-medium text-slate-700 mb-1">
+                  Risk Category
+                </label>
+                <select
+                  id="erm-risk-category"
+                  value={riskCategory}
+                  onChange={(e) => setRiskCategory(e.target.value as ErmRiskRegisterItem['category'])}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                >
+                  <option value="Market & Liquidity">Market &amp; Liquidity</option>
+                  <option value="Credit & Concentration">Credit &amp; Concentration</option>
+                  <option value="Operational & Cyber">Operational &amp; Cyber</option>
+                  <option value="AI & Model">AI &amp; Model</option>
+                  <option value="Regulatory & Conduct">Regulatory &amp; Conduct</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label htmlFor="erm-risk-likelihood" className="block font-medium text-slate-700 mb-1">
+                  Likelihood
+                </label>
+                <select
+                  id="erm-risk-likelihood"
+                  value={riskLikelihood}
+                  onChange={(e) => setRiskLikelihood(e.target.value as ErmRiskRegisterItem['likelihood'])}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                >
+                  <option value="Low">Low</option>
+                  <option value="Medium">Medium</option>
+                  <option value="High">High</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="erm-risk-impact" className="block font-medium text-slate-700 mb-1">
+                  Impact
+                </label>
+                <select
+                  id="erm-risk-impact"
+                  value={riskImpact}
+                  onChange={(e) => setRiskImpact(e.target.value as ErmRiskRegisterItem['impact'])}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                >
+                  <option value="Low">Low</option>
+                  <option value="Medium">Medium</option>
+                  <option value="High">High</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="erm-risk-control" className="block font-medium text-slate-700 mb-1">
+                  Linked Control
+                </label>
+                <input
+                  id="erm-risk-control"
+                  type="text"
+                  value={riskControl}
+                  onChange={(e) => setRiskControl(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded font-mono"
+                />
+              </div>
+              <div>
+                <label htmlFor="erm-risk-review" className="block font-medium text-slate-700 mb-1">
+                  Next Review Date
+                </label>
+                <input
+                  id="erm-risk-review"
+                  type="date"
+                  value={riskNextReview}
+                  onChange={(e) => setRiskNextReview(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded font-mono"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="erm-risk-treatment" className="block font-medium text-slate-700 mb-1">
+                Treatment Plan &amp; Mitigation Controls
+              </label>
+              <input
+                id="erm-risk-treatment"
+                type="text"
+                required
+                value={riskTreatment}
+                onChange={(e) => setRiskTreatment(e.target.value)}
+                placeholder="Explicit compensating control, escalation trigger, or hedge action..."
+                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded"
+              >
+                Register ERM Risk Item
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                <th className="py-2 pr-3">ID · Risk &amp; Category</th>
+                <th className="py-2 pr-3">Owner</th>
+                <th className="py-2 pr-3">L / I · Residual</th>
+                <th className="py-2 pr-3">Treatment &amp; Linked Control</th>
+                <th className="py-2 pr-3">Status · Review</th>
+                <th className="py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {riskRegister.map((item) => (
+                <tr key={item.id} className="hover:bg-slate-50">
+                  <td className="py-2.5 pr-3 align-top">
+                    <div className="font-mono text-[11px] text-slate-500">{item.id} · {item.category}</div>
+                    <div className="font-semibold text-slate-900 mt-0.5">{item.riskTitle}</div>
+                  </td>
+                  <td className="py-2.5 pr-3 align-top text-slate-700 whitespace-nowrap">{item.owner}</td>
+                  <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                    <div className="font-mono text-slate-700">L: {item.likelihood} / I: {item.impact}</div>
+                    <div className="mt-0.5">
+                      <StatusIndicator
+                        level={
+                          item.residualSeverity === 'Critical'
+                            ? 'breach'
+                            : item.residualSeverity === 'Elevated'
+                              ? 'warning'
+                              : 'nominal'
+                        }
+                        label={item.residualSeverity}
+                      />
+                    </div>
+                  </td>
+                  <td className="py-2.5 pr-3 align-top">
+                    <div className="text-slate-700">{item.treatmentPlan}</div>
+                    <div className="font-mono text-[11px] text-slate-500 mt-0.5">{item.linkedControl}</div>
+                  </td>
+                  <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                    <StatusIndicator
+                      level={
+                        item.status === 'Escalated'
+                          ? 'breach'
+                          : item.status === 'Mitigated'
+                            ? 'nominal'
+                            : 'pending'
+                      }
+                      label={item.status}
+                    />
+                    <div className="font-mono text-[11px] text-slate-500 mt-0.5">Next: {item.nextReviewDate}</div>
+                  </td>
+                  <td className="py-2.5 align-top text-right whitespace-nowrap space-x-1.5">
+                    {onUpdateRiskRegisterStatus && item.status !== 'Mitigated' && (
+                      <button
+                        type="button"
+                        disabled={!canManageErmRegister}
+                        onClick={() => onUpdateRiskRegisterStatus(item.id, 'Mitigated')}
+                        className="px-2 py-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 disabled:text-slate-400 disabled:bg-slate-50 rounded"
+                      >
+                        Mark Mitigated
+                      </button>
+                    )}
+                    {onUpdateRiskRegisterStatus && item.status !== 'Escalated' && (
+                      <button
+                        type="button"
+                        disabled={!canManageErmRegister}
+                        onClick={() => onUpdateRiskRegisterStatus(item.id, 'Escalated')}
+                        className="px-2 py-1 text-[11px] font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 disabled:text-slate-400 disabled:bg-slate-50 rounded"
+                      >
+                        Escalate
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
     </div>
   );
 }

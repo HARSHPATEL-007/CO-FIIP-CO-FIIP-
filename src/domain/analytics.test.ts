@@ -8,6 +8,7 @@ import {
   calculateLdiFundedStatusSensitivity,
   calculateLiquidityStress,
   calculateMultiMethodVarAndCarry,
+  calculateMultiStrategyConsolidation,
   calculatePlatformKpis,
   calculatePortfolioMetrics,
   calculatePortfolioRiskFactors,
@@ -18,6 +19,7 @@ import {
   generateCreditAlerts,
   runMultiAccountOptimization,
   runStressScenario,
+  screenFixedIncomeSecurities,
   simulateWhatIfTrade,
   solveReverseStressTest,
 } from './analytics';
@@ -38,6 +40,7 @@ import {
   SEED_SECURITIES,
   SEED_STRESS_SCENARIOS,
   SEED_TRADE_BREAKS,
+  SEED_WATCHLIST,
 } from './seedData';
 
 const corePortfolio = SEED_PORTFOLIOS[0];
@@ -280,5 +283,37 @@ test('calculateDqRuleMatrixSummary evaluates all 8 DQ validation rules and refle
   const cleanMatrix = calculateDqRuleMatrixSummary(SEED_DATA_SOURCES, remediatedIssues);
   assert.ok(cleanMatrix.every((r) => r.status === 'Pass' && r.failuresOpen === 0));
 });
+
+test('screenFixedIncomeSecurities filters by ESG exclusions, rating floor, yield, and overlays watchlist status', () => {
+  const allRows = screenFixedIncomeSecurities(SEED_SECURITIES, SEED_ISSUERS, SEED_WATCHLIST, {});
+  assert.equal(allRows.length, SEED_SECURITIES.length);
+  const charterRow = allRows.find((r) => r.security.issuerId === 'iss-09');
+  assert.ok(charterRow?.onWatchlist, 'Charter security should surface active watchlist indicator');
+
+  const excludedFiltered = screenFixedIncomeSecurities(SEED_SECURITIES, SEED_ISSUERS, SEED_WATCHLIST, {
+    esgFilter: 'Exclude ESG Flagged',
+    minRating: 'A-',
+  });
+  assert.ok(excludedFiltered.length > 0);
+  assert.ok(excludedFiltered.every((r) => r.esgScore !== 'Excluded' && r.esgFlags.length === 0));
+});
+
+test('calculateMultiStrategyConsolidation aggregates multi-account NAV and weighted risk metrics', () => {
+  const consolidated = calculateMultiStrategyConsolidation(
+    SEED_PORTFOLIOS,
+    SEED_POSITIONS,
+    SEED_MANDATES,
+    SEED_SECURITIES,
+    SEED_CLIENT_REPORTS
+  );
+  assert.equal(consolidated.strategyCount, SEED_PORTFOLIOS.length);
+  assert.ok(consolidated.totalNavUsdM > 450);
+  assert.ok(consolidated.weightedDuration > 4 && consolidated.weightedDuration < 15);
+  assert.equal(
+    consolidated.rows.every((r) => r.isolationStatus === 'Isolated & Reconciled'),
+    true
+  );
+});
+
 
 

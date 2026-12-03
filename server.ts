@@ -334,6 +334,73 @@ Identify cross-domain patterns (e.g., stale pricing impacting risk or breaks sha
     }
   });
 
+  app.post('/api/ai/copilot', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets to run domain copilots.',
+      });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const domain = String(body.domain ?? '').trim();
+    const question = sanitizeRestrictedData(String(body.question ?? '').trim().slice(0, 1200));
+    const contextSummary = sanitizeRestrictedData(String(body.contextSummary ?? '').trim().slice(0, 2400));
+
+    const allowedDomains = ['Research & Thesis', 'Portfolio & Scenario', 'Compliance & Policy'];
+    if (!allowedDomains.includes(domain)) {
+      res.status(400).json({ error: 'domain must be one of Research & Thesis, Portfolio & Scenario, or Compliance & Policy.' });
+      return;
+    }
+    if (!question) {
+      res.status(400).json({ error: 'question is required.' });
+      return;
+    }
+
+    const isScenarioLike =
+      domain === 'Portfolio & Scenario' ||
+      /what-if|what if|hypothetical|scenario|propose|rebalance|shock/i.test(question);
+
+    const prompt = `Domain Copilot: ${domain}
+Question: ${question}
+Governed Workspace Context (PII-sanitized):
+${contextSummary || 'Standard institutional fixed-income mandate context'}
+
+Provide a concise, factual advisory response grounded strictly in the governed context. Cite exact dataset/policy/filing sources referenced, state explicit limitations, and never make binding trade or compliance approvals.`;
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are a governed institutional fixed-income domain copilot. Advisory only: never execute trades, override mandates, or assert unverified facts. Keep answers concise (3-5 sentences).',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              answer: { type: Type.STRING },
+              citedSources: { type: Type.ARRAY, items: { type: Type.STRING } },
+              limitations: { type: Type.STRING },
+              hypotheticalOnly: { type: Type.BOOLEAN },
+            },
+            required: ['answer', 'citedSources', 'limitations', 'hypotheticalOnly'],
+          },
+        },
+      });
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      res.json({
+        ...parsed,
+        hypotheticalOnly: Boolean(parsed.hypotheticalOnly || isScenarioLike),
+        modelVersion: `gemini-4-hydrogen (${domain.split(' ')[0]} Copilot v1.0)`,
+        sanitizedPII: true,
+      });
+    } catch (err: unknown) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Failed to run domain copilot.' });
+    }
+  });
+
   if (!IS_PROD) {
     const vite = await createViteServer({
       server: { middlewareMode: true },

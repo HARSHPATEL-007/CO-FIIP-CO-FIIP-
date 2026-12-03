@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AIBrief,
+  AiCopilotInteraction,
   AIPromptAuditLog,
+  ApiCatalogEndpoint,
+  ApiIntegrationConnection,
   AppSurfaceMode,
   BcpDrillRecord,
   CashFlowInputs,
@@ -16,6 +19,7 @@ import {
   ConflictsRegisterEntry,
   CorporateActionEvent,
   CounterpartyExposure,
+  CreditRating,
   CustomerWorkspaceId,
   CyberSecurityEvent,
   DataQualityIssue,
@@ -23,11 +27,13 @@ import {
   DataSnapshotRecord,
   DataSourceHealth,
   DerivativeOverlayPosition,
+  ErmRiskRegisterItem,
   GlobalAuditEvent,
   GovernedAIModel,
   InsiderListEntry,
   InvestmentDecisionRecord,
   Issuer,
+  JurisdictionRuleMapping,
   Mandate,
   MandateRules,
   MarketingReviewItem,
@@ -36,8 +42,10 @@ import {
   OptimizationProposal,
   OptimizationRunRecord,
   Order,
+  PlatformFeatureRecord,
   Position,
   RegulatoryObligation,
+  ReportTranslationRecord,
   ResearchNote,
   RiskAppetiteReviewRecord,
   RiskException,
@@ -45,12 +53,16 @@ import {
   TradeBreak,
   TradeIntent,
   UserRole,
+  WatchlistEntry,
   WhatIfSimulationResult,
 } from './domain/types';
 import {
   SEED_AI_BRIEFS,
+  SEED_AI_COPILOT_INTERACTIONS,
   SEED_AI_MODELS,
   SEED_AI_PROMPT_LOGS,
+  SEED_API_CATALOG,
+  SEED_API_INTEGRATIONS,
   SEED_AUDIT_EVENTS,
   SEED_BCP_DRILLS,
   SEED_CLIENTS,
@@ -68,21 +80,25 @@ import {
   SEED_DEALER_AXES,
   SEED_DECISION_RECORDS,
   SEED_DERIVATIVE_OVERLAYS,
+  SEED_ERM_RISK_REGISTER,
   SEED_ESCALATION_MATRIX,
   SEED_FEE_GOVERNANCE,
   SEED_INSIDER_LIST,
   SEED_ISSUERS,
+  SEED_JURISDICTION_RULES,
   SEED_MACRO_INDICATORS,
   SEED_MANDATES,
   SEED_MARKETING_REVIEWS,
   SEED_OPERATING_CADENCE,
   SEED_OPERATIONAL_INCIDENTS,
   SEED_ORDERS,
+  SEED_PLATFORM_FEATURES,
   SEED_PORTFOLIOS,
   SEED_POSITIONS,
   SEED_PRIMARY_ISSUANCE,
   SEED_PRODUCT_SHELF,
   SEED_REGULATORY_OBLIGATIONS,
+  SEED_REPORT_TRANSLATIONS,
   SEED_RESEARCH_NOTES,
   SEED_RESIDENCY_POLICY,
   SEED_RISK_APPETITE_REVIEWS,
@@ -94,6 +110,7 @@ import {
   SEED_SURVEILLANCE_CASES,
   SEED_TRADE_BREAKS,
   SEED_VENDORS,
+  SEED_WATCHLIST,
 } from './domain/seedData';
 import {
   calculateLiquidityStress,
@@ -112,6 +129,7 @@ import { PortfolioConstructionView } from './components/views/PortfolioConstruct
 import { TradingView } from './components/views/TradingView';
 import { RiskLabView } from './components/views/RiskLabView';
 import { GovernanceReportingView } from './components/views/GovernanceReportingView';
+import { PlatformScaleView } from './components/views/PlatformScaleView';
 import { CustomerLandingPage } from './components/customer/CustomerLandingPage';
 import { CustomerPortalShell } from './components/customer/CustomerPortalShell';
 import { CustomerPortalViews } from './components/customer/CustomerPortalViews';
@@ -128,6 +146,7 @@ const WORKSPACE_LABELS: Record<WorkspaceId, string> = {
   trading: 'Trading, RFQ Execution & Post-Trade',
   risk: 'Market, Credit & Liquidity Risk Lab',
   governance: 'Enterprise Data, Compliance, AI Governance & Reporting',
+  platform: 'Multi-Strategy Scale, AI Copilots, API Gateway & Feature Governance',
 };
 
 function getInitialSurfaceMode(): AppSurfaceMode {
@@ -231,6 +250,14 @@ export default function App() {
   const [operatingCadence, setOperatingCadence] = useState<OperatingCadenceTask[]>(SEED_OPERATING_CADENCE);
   const [marketingReviews, setMarketingReviews] = useState<MarketingReviewItem[]>(SEED_MARKETING_REVIEWS);
   const [conductReports, setConductReports] = useState<ConductWhistleblowingReport[]>(SEED_CONDUCT_REPORTS);
+  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>(SEED_WATCHLIST);
+  const [riskRegister, setRiskRegister] = useState<ErmRiskRegisterItem[]>(SEED_ERM_RISK_REGISTER);
+  const [copilotInteractions, setCopilotInteractions] = useState<AiCopilotInteraction[]>(SEED_AI_COPILOT_INTERACTIONS);
+  const [jurisdictionRules, setJurisdictionRules] = useState<JurisdictionRuleMapping[]>(SEED_JURISDICTION_RULES);
+  const [reportTranslations, setReportTranslations] = useState<ReportTranslationRecord[]>(SEED_REPORT_TRANSLATIONS);
+  const [apiCatalog, setApiCatalog] = useState<ApiCatalogEndpoint[]>(SEED_API_CATALOG);
+  const [apiIntegrations, setApiIntegrations] = useState<ApiIntegrationConnection[]>(SEED_API_INTEGRATIONS);
+  const [platformFeatures, setPlatformFeatures] = useState<PlatformFeatureRecord[]>(SEED_PLATFORM_FEATURES);
 
   const activePortfolio = portfolios.find((p) => p.id === activePortfolioId) ?? portfolios[0];
   const activeMandate = mandates.find((m) => m.id === activePortfolio.mandateId) ?? mandates[0];
@@ -1743,6 +1770,298 @@ export default function App() {
     appendAudit('Compliance', `Conduct Investigation ${status}: ${reportId}`, reportId, note);
   };
 
+  // Phase 2-5 & FT-01..FT-10 Blueprint Handlers
+  const handleAddWatchlistEntry = (entry: {
+    targetType: 'Issuer' | 'Security';
+    targetId: string;
+    targetName: string;
+    rating: CreditRating;
+    reason: string;
+  }) => {
+    const nextId = `WL-2026-${String(watchlist.length + 1).padStart(2, '0')}`;
+    setWatchlist((prev) => [
+      {
+        id: nextId,
+        targetType: entry.targetType,
+        targetId: entry.targetId,
+        targetName: entry.targetName,
+        rating: entry.rating,
+        reason: entry.reason,
+        owner: `${activeRole} User`,
+        version: 'v1.0',
+        status: 'Pending Approval',
+        updatedAt: nowUtc(),
+      },
+      ...prev,
+    ]);
+    appendAudit('Research & AI', `Submitted Watchlist Entry ${nextId}`, entry.targetName, entry.reason);
+  };
+
+  const handleApproveWatchlistEntry = (entryId: string) => {
+    const target = watchlist.find((w) => w.id === entryId);
+    setWatchlist((prev) =>
+      prev.map((w) => {
+        if (w.id !== entryId) return w;
+        const minor = Number((w.version.split('.')[1] ?? '0')) + 1;
+        return {
+          ...w,
+          status: 'Watchlist Active',
+          version: `v1.${minor}`,
+          updatedAt: nowUtc(),
+        };
+      })
+    );
+    appendAudit('Research & AI', `Approved Watchlist Target ${entryId}`, target?.targetName ?? entryId, 'Watchlist activated & version incremented.');
+  };
+
+  const handleRemoveWatchlistEntry = (entryId: string) => {
+    const target = watchlist.find((w) => w.id === entryId);
+    setWatchlist((prev) =>
+      prev.map((w) => (w.id === entryId ? { ...w, status: 'Removed', updatedAt: nowUtc() } : w))
+    );
+    appendAudit('Research & AI', `Removed Watchlist Entry ${entryId}`, target?.targetName ?? entryId, 'Moved to Removed state.');
+  };
+
+  const handleAddRiskRegisterItem = (item: {
+    riskTitle: string;
+    category: ErmRiskRegisterItem['category'];
+    likelihood: ErmRiskRegisterItem['likelihood'];
+    impact: ErmRiskRegisterItem['impact'];
+    treatmentPlan: string;
+    linkedControl: string;
+    nextReviewDate: string;
+  }) => {
+    const nextId = `RSK-ERM-${String(riskRegister.length + 1).padStart(2, '0')}`;
+    const residualSeverity: ErmRiskRegisterItem['residualSeverity'] =
+      item.likelihood === 'High' && item.impact === 'High'
+        ? 'Critical'
+        : item.likelihood === 'Low' && item.impact === 'Low'
+          ? 'Nominal'
+          : 'Elevated';
+    setRiskRegister((prev) => [
+      {
+        id: nextId,
+        riskTitle: item.riskTitle,
+        category: item.category,
+        owner: `${activeRole} User`,
+        likelihood: item.likelihood,
+        impact: item.impact,
+        residualSeverity,
+        treatmentPlan: item.treatmentPlan,
+        linkedControl: item.linkedControl,
+        nextReviewDate: item.nextReviewDate,
+        status: 'Active',
+      },
+      ...prev,
+    ]);
+    appendAudit('Risk & ERM', `Added ERM Risk Register Item ${nextId}`, item.riskTitle, item.treatmentPlan);
+  };
+
+  const handleUpdateRiskRegisterStatus = (riskId: string, status: ErmRiskRegisterItem['status']) => {
+    setRiskRegister((prev) =>
+      prev.map((r) =>
+        r.id === riskId
+          ? {
+              ...r,
+              status,
+              residualSeverity: status === 'Mitigated' ? 'Nominal' : status === 'Escalated' ? 'Critical' : r.residualSeverity,
+            }
+          : r
+      )
+    );
+    appendAudit('Risk & ERM', `Updated ERM Risk ${riskId} -> ${status}`, riskId, `ERM status transitioned to ${status}.`);
+  };
+
+  const handleAddCopilotInteraction = (item: AiCopilotInteraction) => {
+    setCopilotInteractions((prev) => [item, ...prev]);
+    appendAudit('AI Governance', `Generated ${item.domain} Copilot Advisory (${item.id})`, item.modelVersion, item.question);
+  };
+
+  const handleReviewCopilotInteraction = (id: string, decision: 'Approved' | 'Rejected') => {
+    const ts = nowUtc();
+    setCopilotInteractions((prev) =>
+      prev.map((c) =>
+        c.id === id ? { ...c, reviewStatus: decision, reviewer: `${activeRole} User`, reviewedAt: ts } : c
+      )
+    );
+    appendAudit('AI Governance', `${decision} AI Copilot Advisory ${id}`, id, `Human reviewer sign-off recorded by ${activeRole}.`);
+  };
+
+  const handleUpdateJurisdictionStatus = (id: string, status: JurisdictionRuleMapping['crossBorderStatus']) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setJurisdictionRules((prev) =>
+      prev.map((j) =>
+        j.id === id
+          ? { ...j, crossBorderStatus: status, approvedBy: `${activeRole} User`, lastReviewedAt: today }
+          : j
+      )
+    );
+    appendAudit('Compliance', `Updated Cross-Border Rule ${id} -> ${status}`, id, `Compliance status set to ${status}.`);
+  };
+
+  const handleAddReportTranslation = (payload: {
+    reportId: string;
+    language: ReportTranslationRecord['language'];
+    translatedSummary: string;
+  }) => {
+    const nextId = `TRN-2026-${String(reportTranslations.length + 1).padStart(2, '0')}`;
+    setReportTranslations((prev) => [
+      {
+        id: nextId,
+        reportId: payload.reportId,
+        language: payload.language,
+        translatedSummary: payload.translatedSummary,
+        translatorEngine: 'AI Draft + Compliance Bilingual Review',
+        reviewStatus: 'Pending Review',
+      },
+      ...prev,
+    ]);
+    appendAudit('Reporting', `Drafted ${payload.language} Localization (${nextId})`, payload.reportId, 'Queued for Compliance review.');
+  };
+
+  const handleApproveTranslation = (id: string) => {
+    const ts = nowUtc();
+    setReportTranslations((prev) =>
+      prev.map((t) =>
+        t.id === id ? { ...t, reviewStatus: 'Approved', reviewedBy: `${activeRole} User`, approvedAt: ts } : t
+      )
+    );
+    appendAudit('Reporting', `Approved Localized Report ${id}`, id, 'Bilingual client summary approved for portal release.');
+  };
+
+  const handleToggleApiFlag = (id: string) => {
+    const target = apiCatalog.find((a) => a.id === id);
+    setApiCatalog((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, featureFlagEnabled: !a.featureFlagEnabled } : a))
+    );
+    appendAudit(
+      'Operations',
+      `${target?.featureFlagEnabled ? 'Disabled' : 'Enabled'} API Gateway Endpoint ${id}`,
+      target?.path ?? id,
+      'Gateway feature flag toggled.'
+    );
+  };
+
+  const handleSimulateApiRateTest = (id: string) => {
+    const target = apiCatalog.find((a) => a.id === id);
+    setApiCatalog((prev) =>
+      prev.map((a) =>
+        a.id === id
+          ? {
+              ...a,
+              calls24h: a.calls24h + 250,
+              blockedViolations24h: a.blockedViolations24h + 1,
+              status: 'Rate-Limited',
+            }
+          : a
+      )
+    );
+    appendAudit(
+      'Operations',
+      `Executed API Burst Rate-Limit Test on ${id}`,
+      target?.path ?? id,
+      'RPM cap verified; 1 synthetic burst throttled and logged.'
+    );
+  };
+
+  const handleTriggerIntegrationSync = (id: string) => {
+    const ts = nowUtc();
+    const target = apiIntegrations.find((c) => c.id === id);
+    setApiIntegrations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, status: 'Connected', lastSyncAt: ts } : c))
+    );
+    appendAudit('Operations', `Verified Partner Integration Sync ${id}`, target?.partnerName ?? id, `Synced at ${ts}`);
+  };
+
+  const handleToggleFeatureFlag = (id: string) => {
+    const target = platformFeatures.find((f) => f.id === id);
+    const nextEnabled = !(target?.featureFlagEnabled ?? true);
+    setPlatformFeatures((prev) =>
+      prev.map((f) =>
+        f.id === id
+          ? {
+              ...f,
+              featureFlagEnabled: nextEnabled,
+              status: nextEnabled ? (f.releaseApprovedBy ? 'Released' : 'Staging / Testing') : 'Rolled Back',
+            }
+          : f
+      )
+    );
+    appendAudit(
+      'Operations',
+      `${nextEnabled ? 'Enabled Feature Flag' : 'Rolled Back Feature Flag'} ${id}`,
+      target?.name ?? id,
+      nextEnabled ? 'FT-07 Flag enabled.' : 'FT-07 Safe instant rollback executed.'
+    );
+  };
+
+  const handleMarkFeatureTestPassed = (id: string) => {
+    setPlatformFeatures((prev) =>
+      prev.map((f) => (f.id === id ? { ...f, testStatus: 'Passed', status: f.status === 'Backlog' ? 'Staging / Testing' : f.status } : f))
+    );
+    appendAudit('Operations', `Marked Feature QA Passed (${id})`, id, 'FT-04 acceptance criteria & automated tests verified.');
+  };
+
+  const handleApproveFeatureRelease = (id: string) => {
+    const target = platformFeatures.find((f) => f.id === id);
+    if (!target || target.testStatus !== 'Passed') return;
+    setPlatformFeatures((prev) =>
+      prev.map((f) =>
+        f.id === id
+          ? {
+              ...f,
+              status: 'Released',
+              featureFlagEnabled: true,
+              releaseApprovedBy: `${activeRole} User`,
+            }
+          : f
+      )
+    );
+    appendAudit('Operations', `Approved Feature Release ${id}`, target.name, `FT-05 production release gate signed off (${target.version}).`);
+  };
+
+  const handleAttestFeatureQuarterlyReview = (id: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setPlatformFeatures((prev) =>
+      prev.map((f) => (f.id === id ? { ...f, lastQuarterlyReview: today } : f))
+    );
+    appendAudit('Compliance', `Attested FT-09 Quarterly Feature Review (${id})`, id, `Reviewed at ${today}`);
+  };
+
+  const handleRegisterPlatformFeature = (payload: {
+    phase: PlatformFeatureRecord['phase'];
+    name: string;
+    priority: PlatformFeatureRecord['priority'];
+    acceptanceCriteria: string;
+    linkedControlAndObligation: string;
+    version: string;
+  }) => {
+    const nextId = `FEAT-${600 + platformFeatures.length + 1}`;
+    setPlatformFeatures((prev) => [
+      {
+        id: nextId,
+        phase: payload.phase,
+        name: payload.name,
+        owner: `${activeRole} User`,
+        priority: payload.priority,
+        status: 'Backlog',
+        acceptanceCriteria: payload.acceptanceCriteria,
+        linkedControlAndObligation: payload.linkedControlAndObligation,
+        testStatus: 'Pending',
+        version: payload.version,
+        releaseNotes: 'Registered in FT-01 platform feature backlog awaiting QA validation.',
+        featureFlagEnabled: false,
+        usage24h: 0,
+        p95LatencyMs: 0,
+        errorRatePct: 0,
+        lastQuarterlyReview: new Date().toISOString().slice(0, 10),
+        evidenceRef: 'FT-01 Backlog Intake',
+      },
+      ...prev,
+    ]);
+    appendAudit('Operations', `Registered Platform Feature ${nextId}`, payload.name, payload.acceptanceCriteria);
+  };
+
   const portfolioNavs = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of portfolios) {
@@ -1853,8 +2172,11 @@ export default function App() {
               riskAppetiteReviews={riskAppetiteReviews}
               escalationMatrix={SEED_ESCALATION_MATRIX}
               operatingCadence={operatingCadence}
+              riskRegister={riskRegister}
               onExecuteCadenceTask={handleExecuteOperatingCadenceTask}
               onRecordRiskAppetiteReview={handleRecordRiskAppetiteReview}
+              onAddRiskRegisterItem={handleAddRiskRegisterItem}
+              onUpdateRiskRegisterStatus={handleUpdateRiskRegisterStatus}
               onApproveException={handleApproveException}
               onRemediateException={handleRemediateException}
               onRaiseException={handleRaiseException}
@@ -1896,11 +2218,15 @@ export default function App() {
               macroIndicators={SEED_MACRO_INDICATORS}
               sectorResearch={SEED_SECTOR_RESEARCH}
               primaryIssuance={SEED_PRIMARY_ISSUANCE}
+              watchlist={watchlist}
               onAddResearchNote={handleAddResearchNote}
               onAddAIBrief={handleAddAIBrief}
               onReviewAIBrief={handleReviewAIBrief}
               onLogCreditEvent={handleLogCreditEvent}
               onLogDisclosureCompare={handleLogDisclosureCompare}
+              onAddWatchlistEntry={handleAddWatchlistEntry}
+              onApproveWatchlistEntry={handleApproveWatchlistEntry}
+              onRemoveWatchlistEntry={handleRemoveWatchlistEntry}
             />
           )}
 
@@ -2013,6 +2339,36 @@ export default function App() {
               onResolveServiceInquiry={handleResolveServiceInquiry}
               onSubmitAIUseCase={handleSubmitAIUseCase}
               onLogComplianceAnomalyBrief={handleLogComplianceAnomalyBrief}
+            />
+          )}
+
+          {activeWorkspace === 'platform' && (
+            <PlatformScaleView
+              activeRole={activeRole}
+              portfolios={portfolios}
+              positions={positions}
+              mandates={mandates}
+              securities={SEED_SECURITIES}
+              reports={reports}
+              copilotInteractions={copilotInteractions}
+              jurisdictionRules={jurisdictionRules}
+              reportTranslations={reportTranslations}
+              apiCatalog={apiCatalog}
+              apiIntegrations={apiIntegrations}
+              platformFeatures={platformFeatures}
+              onAddCopilotInteraction={handleAddCopilotInteraction}
+              onReviewCopilotInteraction={handleReviewCopilotInteraction}
+              onUpdateJurisdictionStatus={handleUpdateJurisdictionStatus}
+              onAddReportTranslation={handleAddReportTranslation}
+              onApproveTranslation={handleApproveTranslation}
+              onToggleApiFlag={handleToggleApiFlag}
+              onSimulateApiRateTest={handleSimulateApiRateTest}
+              onTriggerIntegrationSync={handleTriggerIntegrationSync}
+              onToggleFeatureFlag={handleToggleFeatureFlag}
+              onMarkFeatureTestPassed={handleMarkFeatureTestPassed}
+              onApproveFeatureRelease={handleApproveFeatureRelease}
+              onAttestFeatureQuarterlyReview={handleAttestFeatureQuarterlyReview}
+              onRegisterPlatformFeature={handleRegisterPlatformFeature}
             />
           )}
         </main>

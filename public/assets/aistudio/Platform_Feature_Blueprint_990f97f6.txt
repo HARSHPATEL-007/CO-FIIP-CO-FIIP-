@@ -1,0 +1,519 @@
+﻿1. Feature approach 
+Build the platform in layers: start with a narrow investment proposition, reliable data, core portfolio and risk controls, then add AI, client self-service, and advanced automation. Every feature must have an owner, data classification, permission model, audit trail, risk control, and acceptance test before production release. 
+The first release should prioritize features that support a client-owned fixed-income manager: portfolio construction, research, trading, risk, compliance, reporting, and governed AI assistance. 
+2. Feature roadmap 
+Phase 
+	Objective 
+	Core features
+	Phase 1 - 
+Foundation
+	Establish secure, governed data and core investment workflow
+	Data ingestion, security, IAM, portfolio model, risk limits, reporting
+	Phase 2 - 
+Investment 
+workflow
+	Support research, construction, trading, and compliance
+	Research library, fixed-income screener, portfolio construction, order management, compliance
+	Phase 3 - Risk and 
+operations
+	Strengthen ERM, operations, and client reporting
+	Stress testing, liquidity, counterparty, 
+reconciliation, client reporting
+	Phase 4 - AI 
+enablement
+	Add governed AI assistance and automation
+	Research assistant, document intelligence, portfolio copilot, compliance copilot
+	Phase 5 - Scale
+	Expand client segments, 
+strategies, and automation
+	Multi-strategy, multi-jurisdiction, API platform, advanced analytics
+	
+
+
+
+3. Phase 1 - Foundation 
+3.1 Data-ingestion feature
+Feature 
+	Description 
+	Acceptance criteria
+	Market-data 
+ingestion
+	Ingest prices, yields, curves, ratings, indices, and reference data
+	Data is complete, timely, and 
+reconciled
+	Security master
+	Maintain instruments, issuers, identifiers, and reference data
+	No duplicate securities or missing identifiers
+	Custodian feed
+	Ingest holdings, cash, transactions, and 
+corporate actions
+	Holdings reconcile with custodian
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Broker feed
+	Ingest executions, confirmations, and settlement data
+	Trades reconcile with broker
+	Research ingestion
+	Ingest research documents, ratings, and issuer data
+	Documents are classified and 
+searchable
+	Data-quality 
+monitoring
+	Detect missing, stale, duplicate, and inconsistent data
+	Exceptions are created and routed
+	Data-lineage 
+tracking
+	Track source-to-report lineage
+	Every report can be traced to 
+source
+	
+
+
+
+3.2 Portfolio-management feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Portfolio model
+	Maintain positions, cash, benchmarks, and mandates
+	Portfolio holdings reconcile with custodian
+	Portfolio 
+construction
+	Construct portfolios by duration, credit, sector, issuer, and liquidity
+	Portfolio meets mandate constraints
+	Scenario analysis
+	Analyze rate, spread, credit, and liquidity scenarios
+	Results are reproducible and 
+auditable
+	Rebalancing 
+	Recommend and execute rebalancing
+	Recommendations respect limits and approvals
+	What-if analysis 
+	Test hypothetical trades and allocations
+	Results are clearly labeled as 
+hypothetical
+	Portfolio 
+attribution
+	Attribute performance to duration, credit, sector, and selection
+	Attribution reconciles with 
+performance
+	
+
+
+
+3.3 Risk-management feature
+Feature 
+	Description 
+	Acceptance criteria
+	Risk dashboard
+	Display market, credit, liquidity, and 
+concentration risk
+	Risk metrics reconcile with source data
+	Limit monitoring
+	Monitor duration, credit, issuer, sector, and liquidity limits
+	Breaches trigger alerts and 
+workflow
+	Stress testing 
+	Run rate, spread, credit, and liquidity scenarios
+	Results are reproducible and 
+auditable
+	Reverse stress 
+testing
+	Identify scenarios that breach risk appetite
+	Scenarios are documented and reviewed
+	Counterparty 
+exposure
+	Monitor counterparty and issuer exposure 
+	Exposure is current and reconciled
+	Liquidity analysis 
+	Analyze liquidity, redemption, and cash-flow risk
+	Liquidity metrics reconcile with holdings
+	
+
+
+
+4. Phase 2 - Investment workflow 
+4.1 Research feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Research library
+	Store research documents, ratings, and issuer data
+	Documents are classified and 
+searchable
+	Document intelligence
+	Extract key facts, ratings, and covenant terms
+	Extraction is reviewed and 
+traceable
+	Issuer research
+	Maintain issuer profiles, credit views, and watchlists
+	Views are approved and versioned
+	Research 
+summarization
+	Summarize approved research documents
+	Summaries cite sources and are reviewed
+	Research alerts
+	Alert on rating changes, news, and covenant events
+	Alerts are routed to owners
+	
+
+
+
+4.2 Fixed-income screener feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Security screener
+	Screen bonds by issuer, rating, sector, maturity, and yield
+	Results are reproducible and 
+auditable
+	Yield and spread 
+analysis
+	Analyze yield, spread, duration, and convexity
+	Metrics reconcile with market data
+	Credit analysis 
+	Analyze ratings, spreads, and credit metrics
+	Metrics reconcile with source data
+	Liquidity screening 
+	Screen by liquidity, turnover, and trade size
+	Metrics reconcile with market data
+	ESG screening 
+	Screen by ESG ratings and exclusions
+	Exclusions are enforced and 
+auditable
+	Watchlist 
+	Maintain issuer and security watchlists
+	Changes are approved and 
+versioned
+	
+
+
+
+4.3 Trading feature
+Feature 
+	Description 
+	Acceptance criteria
+	Order management 
+	Create, amend, cancel, and route orders 
+	Orders are authorized and auditable
+	Pre-trade compliance 
+	Check mandates, limits, and restrictions 
+	Violations block or flag orders
+	Best execution 
+	Monitor execution quality and venue 
+	Execution is auditable and reportable
+	Trade capture
+	Capture trades, allocations, and 
+confirmations
+	Trades reconcile with broker
+	Settlement 
+monitoring
+	Monitor settlement status and exceptions 
+	Exceptions are routed and resolved
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Trade surveillance 
+	Detect unusual trading activity
+	Alerts are investigated and 
+documented
+	
+
+
+
+5. Phase 3 - Risk and operations 
+5.1 ERM feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Risk-appetite 
+dashboard
+	Display risk appetite and tolerance 
+	Metrics reconcile with risk data
+	Risk-register
+	Maintain risks, owners, and treatment plans
+	Every risk has an owner and review date
+	Control testing 
+	Test controls and retain evidence 
+	Every control has evidence and result
+	Issue management 
+	Track findings, remediation, and closure 
+	Every issue has owner and due date
+	Incident management
+	Track incidents, containment, and 
+recovery
+	Every incident has timeline and 
+evidence
+	Regulatory reporting
+	Generate regulatory reports and 
+submissions
+	Reports reconcile and are auditable
+	
+
+
+
+5.2 Operations feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Reconciliation 
+	Reconcile holdings, cash, trades, and NAV 
+	Exceptions are routed and resolved
+	Corporate actions 
+	Process dividends, coupons, and events 
+	Events are validated and auditable
+	Cash management 
+	Monitor cash, settlements, and forecasts 
+	Cash reconciles with custodian
+	NAV calculation 
+	Calculate NAV, pricing, and performance 
+	NAV reconciles and is auditable
+	Client reporting
+	Generate holdings, performance, and risk reports
+	Reports reconcile and are approved
+	Document 
+management
+	Store client documents and reports
+	Documents are classified and 
+retained
+	
+
+
+
+6. Phase 4 - AI enablement 
+6.1 AI-research feature
+Feature 
+	Description 
+	Acceptance criteria
+	Research assistant
+	Summarize approved research and answer questions
+	Answers cite sources and are 
+reviewed
+	Document 
+intelligence
+	Extract key facts, ratings, and covenant terms
+	Extraction is reviewed and 
+traceable
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Market briefing 
+	Generate market and credit briefings
+	Briefings cite sources and are 
+reviewed
+	Investment thesis 
+	Draft investment thesis and rationale 
+	Drafts are reviewed and approved
+	Research alert 
+	Summarize rating changes and news
+	Alerts cite sources and are 
+reviewed
+	
+
+
+
+6.2 AI-portfolio feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Portfolio copilot 
+	Answer portfolio and risk questions 
+	Answers cite sources and are reviewed
+	Rebalancing 
+assistant
+	Recommend rebalancing actions
+	Recommendations respect limits and 
+approvals
+	Scenario assistant 
+	Explain scenario and stress results 
+	Explanations cite sources and are reviewed
+	What-if assistant
+	Test hypothetical trades and 
+allocations
+	Results are clearly labeled as hypothetical
+	Portfolio narrative 
+	Draft portfolio commentary 
+	Drafts are reviewed and approved
+	
+
+
+
+6.3 AI-compliance feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Compliance copilot
+	Answer compliance and policy 
+questions
+	Answers cite sources and are reviewed
+	Policy intelligence
+	Extract policy and procedure 
+requirements
+	Extraction is reviewed and traceable
+	Regulatory change 
+	Summarize regulatory changes
+	Summaries cite sources and are 
+reviewed
+	Trade-surveillance 
+copilot
+	Assist surveillance investigations
+	Investigations are reviewed and 
+documented
+	Compliance reporting 
+	Draft compliance reports 
+	Drafts are reviewed and approved
+	
+
+
+
+7. Phase 5 - Scale 
+7.1 Multi-strategy feature
+Feature 
+	Description 
+	Acceptance criteria
+	Multi-strategy 
+portfolio
+	Support multiple strategies and 
+mandates
+	Strategies are isolated and auditable
+	Strategy allocation 
+	Allocate across strategies and mandates
+	Allocations respect limits and 
+approvals
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Strategy attribution 
+	Attribute performance by strategy
+	Attribution reconciles with 
+performance
+	Strategy risk 
+	Monitor risk by strategy 
+	Risk metrics reconcile with holdings
+	Strategy reporting 
+	Generate strategy-level reports 
+	Reports reconcile and are approved
+	
+
+
+
+7.2 Multi-jurisdiction feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Jurisdiction support 
+	Support multiple jurisdictions and regulations 
+	Regulations are mapped and enforced
+	Data residency
+	Enforce data-residency and cross-border rules
+	Transfers are approved and auditable
+	Regulatory 
+reporting
+	Generate jurisdiction-specific reports 
+	Reports reconcile and are auditable
+	Client segmentation 
+	Support multiple client segments 
+	Segments are isolated and auditable
+	Language support 
+	Support multiple languages
+	Translations are reviewed and 
+approved
+	
+
+
+
+7.3 API-platform feature 
+Feature 
+	Description 
+	Acceptance criteria
+	API gateway 
+	Expose secure APIs to clients and vendors
+	APIs are authenticated and rate 
+limited
+	API catalog 
+	Maintain API inventory and documentation 
+	APIs are versioned and documented
+	API analytics 
+	Monitor API usage, latency, and errors 
+	Metrics are monitored and alerted
+	API security
+	Enforce authentication, authorization, and rate limits
+	Violations are blocked and auditable
+	API 
+integration
+	Support client and vendor integrations 
+	Integrations are tested and auditable
+	
+
+
+
+8. Feature requirements
+ID 
+	Requirement 
+	Priority
+	FT-01 
+	Maintain a feature backlog with owner, priority, and status 
+	Must have
+	FT-02 
+	Define acceptance criteria for every feature 
+	Must have
+	FT-03 
+	Link features to data, controls, risks, and compliance obligations 
+	Must have
+	FT-04 
+	Test features before production release 
+	Must have
+	FT-05 
+	Require approval for production release 
+	Must have
+	FT-06 
+	Maintain feature documentation and release notes 
+	Must have
+	
+
+
+
+ID 
+	Requirement 
+	Priority
+	FT-07 
+	Monitor feature usage, performance, and errors 
+	Must have
+	FT-08 
+	Support rollback and feature flags 
+	Must have
+	FT-09 
+	Retain feature evidence for audit 
+	Must have
+	FT-10 
+	Review feature roadmap quarterly 
+	Must have
+	
+
+
+
+9. Acceptance criteria
+Every feature has an owner, priority, status, and acceptance criteria. Every feature is linked to data, controls, risks, and compliance obligations. Every feature is tested before production release. 
+Every production release requires approval and change traceability. Every feature has documentation and release notes. 
+Every feature is monitored for usage, performance, and errors. 
+Every feature supports rollback and feature flags. 
+Every feature retains evidence for audit. 
+A feature roadmap is reviewed quarterly. 
+A feature dashboard shows backlog, release, usage, and quality.

@@ -112,4 +112,17 @@ test('canPerformAction enforces client governance and marketing/conduct approval
   assert.equal(canPerformAction(UserRole.ClientService, 'REVIEW_MARKETING_AND_CONDUCT').allowed, false);
 });
 
+test('canPerformAction enforces watchlist, API gateway, and FT-01..FT-10 feature governance permissions', () => {
+  assert.equal(canPerformAction(UserRole.CreditAnalyst, 'MANAGE_WATCHLIST').allowed, true);
+  assert.equal(canPerformAction(UserRole.Trader, 'MANAGE_WATCHLIST').allowed, false);
+
+  assert.equal(canPerformAction(UserRole.DataEngineer, 'MANAGE_API_PLATFORM').allowed, true);
+  assert.equal(canPerformAction(UserRole.PortfolioManager, 'MANAGE_API_PLATFORM').allowed, false);
+
+  assert.equal(canPerformAction(UserRole.Executive, 'MANAGE_FEATURE_RELEASE').allowed, true);
+  assert.equal(canPerformAction(UserRole.RiskManager, 'MANAGE_FEATURE_RELEASE').allowed, true);
+  assert.equal(canPerformAction(UserRole.Trader, 'MANAGE_FEATURE_RELEASE').allowed, false);
+});
+
+
 

@@ -17,6 +17,7 @@ import {
   LiquidityStressResult,
   Mandate,
   MultiMethodVarResult,
+  MultiStrategyConsolidation,
   OptimizationProposal,
   OptimizationRunRecord,
   Order,
@@ -27,8 +28,11 @@ import {
   ProductShelfItem,
   ReverseStressResult,
   RiskException,
+  ScreenerFilterInput,
+  ScreenerSecurityRow,
   Security,
   SecurityLiquidityBreakdown,
+  StrategyRollupRow,
   StressResult,
   StressScenario,
   SuitabilityProfileInput,
@@ -36,6 +40,7 @@ import {
   TradeBreak,
   TradeIntent,
   TradeSizeFeasibility,
+  WatchlistEntry,
   WhatIfSimulationResult,
 } from './types';
 import { evaluatePreTradeCompliance } from './compliance';
@@ -1654,6 +1659,145 @@ export function calculateDqRuleMatrixSummary(
     },
   ];
 }
+
+export function deriveSecurityEsgScore(
+  security: Security,
+  issuer?: Issuer
+): ScreenerSecurityRow['esgScore'] {
+  if (security.esgScore) return security.esgScore;
+  const flags = issuer?.esgFlags ?? [];
+  const hasExclusion = flags.some(
+    (f) =>
+      f.toLowerCase().includes('exclusion') ||
+      f.toLowerCase().includes('controversy') ||
+      f.toLowerCase().includes('coal')
+  );
+  if (hasExclusion) return 'Excluded';
+  if (security.sector === 'US Treasury' || security.sector === 'Sovereign & Supra') return 'AAA';
+  if (flags.length > 0 || RATING_SCORE_MAP[security.rating] >= 11) return 'BB';
+  if (RATING_SCORE_MAP[security.rating] <= 5) return 'AA';
+  if (RATING_SCORE_MAP[security.rating] <= 8) return 'A';
+  return 'BBB';
+}
+
+/**
+ * Sec 4.2: Multi-criteria Fixed-Income Screener supporting ESG grades, rating floor, yield, duration, liquidity, and watchlist overlay.
+ */
+export function screenFixedIncomeSecurities(
+  securities: Security[],
+  issuers: Issuer[],
+  watchlist: WatchlistEntry[],
+  filter: ScreenerFilterInput
+): ScreenerSecurityRow[] {
+  const issuerMap = new Map(issuers.map((i) => [i.id, i]));
+  const activeWatchIds = new Set(
+    watchlist
+      .filter((w) => w.status === 'Watchlist Active' || w.status === 'Pending Approval')
+      .map((w) => w.targetId)
+  );
+  const query = (filter.query ?? '').trim().toLowerCase();
+
+  return securities
+    .map((security): ScreenerSecurityRow => {
+      const issuer = issuerMap.get(security.issuerId);
+      const esgScore = deriveSecurityEsgScore(security, issuer);
+      const esgFlags = issuer?.esgFlags ?? [];
+      const onWatchlist = activeWatchIds.has(security.id) || activeWatchIds.has(security.issuerId);
+      return { security, esgScore, esgFlags, onWatchlist };
+    })
+    .filter(({ security, esgScore, esgFlags }) => {
+      if (query) {
+        const haystack =
+          `${security.description} ${security.issuerName} ${security.isin} ${security.cusip} ${security.sector}`.toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      if (filter.sector && filter.sector !== 'ALL' && security.sector !== filter.sector) return false;
+      if (filter.minRating && filter.minRating !== 'ALL') {
+        if (RATING_SCORE_MAP[security.rating] > RATING_SCORE_MAP[filter.minRating]) return false;
+      }
+      if (typeof filter.minYieldPct === 'number' && security.yieldToMaturityPct < filter.minYieldPct) return false;
+      if (typeof filter.maxDurationYrs === 'number' && security.effectiveDuration > filter.maxDurationYrs) return false;
+      if (typeof filter.minLiquidityScore === 'number' && security.liquidityScore < filter.minLiquidityScore) return false;
+      if (filter.esgFilter === 'AA+ Only' && esgScore !== 'AAA' && esgScore !== 'AA') return false;
+      if (filter.esgFilter === 'Exclude ESG Flagged' && (esgScore === 'Excluded' || esgFlags.length > 0)) {
+        return false;
+      }
+      return true;
+    });
+}
+
+/**
+ * Sec 7.1: Multi-strategy consolidation & mandate isolation summary across all client accounts.
+ */
+export function calculateMultiStrategyConsolidation(
+  portfolios: Portfolio[],
+  positions: Position[],
+  mandates: Mandate[],
+  securities: Security[],
+  reports: ClientReport[]
+): MultiStrategyConsolidation {
+  const mandateMap = new Map(mandates.map((m) => [m.id, m]));
+  const computed = portfolios.map((portfolio) => {
+    const metrics = calculatePortfolioMetrics(portfolio, positions, securities);
+    const mandate = mandateMap.get(portfolio.mandateId);
+    const latestReport = reports.find((r) => r.portfolioId === portfolio.id);
+    const strategyType = portfolio.name.toLowerCase().includes('ldi')
+      ? 'Liability-Driven Fixed Income'
+      : portfolio.name.toLowerCase().includes('core')
+        ? 'Core Investment Grade'
+        : 'Multi-Sector Credit';
+
+    return {
+      portfolio,
+      metrics,
+      mandateVersion: mandate?.currentVersion ?? 'v1.0',
+      strategyType,
+      activeReturnBps: latestReport?.activeReturnBps ?? 0,
+    };
+  });
+
+  const totalNavUsdM = Number(computed.reduce((sum, c) => sum + c.metrics.totalNavUsdM, 0).toFixed(2));
+  const safeTotal = totalNavUsdM > 0 ? totalNavUsdM : 1;
+
+  const rows: StrategyRollupRow[] = computed.map((c) => ({
+    portfolioId: c.portfolio.id,
+    portfolioName: c.portfolio.name,
+    strategyType: c.strategyType,
+    mandateVersion: c.mandateVersion,
+    navUsdM: Number(c.metrics.totalNavUsdM.toFixed(2)),
+    allocationPct: Number(((c.metrics.totalNavUsdM / safeTotal) * 100).toFixed(1)),
+    effectiveDuration: c.metrics.effectiveDuration,
+    yieldToMaturityPct: c.metrics.yieldToMaturityPct,
+    oasBps: c.metrics.oasBps,
+    trackingErrorBps: c.metrics.trackingErrorBps,
+    activeReturnBps: c.activeReturnBps,
+    isolationStatus: 'Isolated & Reconciled',
+  }));
+
+  const weightedDuration = Number(
+    computed.reduce((s, c) => s + (c.metrics.effectiveDuration * c.metrics.totalNavUsdM) / safeTotal, 0).toFixed(2)
+  );
+  const weightedYieldPct = Number(
+    computed.reduce((s, c) => s + (c.metrics.yieldToMaturityPct * c.metrics.totalNavUsdM) / safeTotal, 0).toFixed(2)
+  );
+  const weightedOasBps = Math.round(
+    computed.reduce((s, c) => s + (c.metrics.oasBps * c.metrics.totalNavUsdM) / safeTotal, 0)
+  );
+  const weightedTrackingErrorBps = Math.round(
+    computed.reduce((s, c) => s + (c.metrics.trackingErrorBps * c.metrics.totalNavUsdM) / safeTotal, 0)
+  );
+
+  return {
+    totalNavUsdM,
+    strategyCount: rows.length,
+    weightedDuration,
+    weightedYieldPct,
+    weightedOasBps,
+    weightedTrackingErrorBps,
+    rows,
+  };
+}
+
 
 
 

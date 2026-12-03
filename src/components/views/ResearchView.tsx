@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import {
   AIBrief,
+  CreditRating,
   Issuer,
   MacroIndicator,
   PrimaryIssuanceEvent,
   ResearchNote,
+  ScreenerFilterInput,
   SectorResearchCoverage,
   Security,
   UserRole,
+  WatchlistEntry,
 } from '../../domain/types';
+import { screenFixedIncomeSecurities } from '../../domain/analytics';
 import { canPerformAction } from '../../domain/compliance';
 import { Panel, PermissionNotice, SectionTabs, StatusIndicator } from '../ui/DataPrimitives';
 
@@ -23,11 +27,15 @@ export function ResearchView({
   macroIndicators,
   sectorResearch = [],
   primaryIssuance = [],
+  watchlist = [],
   onAddResearchNote,
   onAddAIBrief,
   onReviewAIBrief,
   onLogCreditEvent,
   onLogDisclosureCompare,
+  onAddWatchlistEntry,
+  onApproveWatchlistEntry,
+  onRemoveWatchlistEntry,
 }: {
   activeRole: UserRole;
   issuers: Issuer[];
@@ -37,6 +45,7 @@ export function ResearchView({
   macroIndicators: MacroIndicator[];
   sectorResearch?: SectorResearchCoverage[];
   primaryIssuance?: PrimaryIssuanceEvent[];
+  watchlist?: WatchlistEntry[];
   onAddResearchNote: (note: Omit<ResearchNote, 'id' | 'createdAt'>) => void;
   onAddAIBrief: (brief: AIBrief) => void;
   onReviewAIBrief: (
@@ -55,13 +64,29 @@ export function ResearchView({
     }
   ) => void;
   onLogDisclosureCompare?: (issuerAName: string, issuerBName: string, summary: string) => void;
+  onAddWatchlistEntry?: (entry: {
+    targetType: 'Issuer' | 'Security';
+    targetId: string;
+    targetName: string;
+    rating: CreditRating;
+    reason: string;
+  }) => void;
+  onApproveWatchlistEntry?: (entryId: string) => void;
+  onRemoveWatchlistEntry?: (entryId: string) => void;
 }) {
   const [researchTab, setResearchTab] = useState<ResearchTab>('credit');
   const [selectedIssuerId, setSelectedIssuerId] = useState(issuers[8]?.id ?? issuers[0].id); // Default Charter (has pending AI brief)
   const [compareIssuerId, setCompareIssuerId] = useState(issuers[6]?.id ?? issuers[1].id);
+  const [screenerQuery, setScreenerQuery] = useState('');
   const [sectorFilter, setSectorFilter] = useState<string>('ALL');
+  const [minRatingFilter, setMinRatingFilter] = useState<CreditRating | 'ALL'>('ALL');
+  const [minYieldFilter, setMinYieldFilter] = useState<number>(0);
   const [minLiquidityFilter, setMinLiquidityFilter] = useState<number>(0);
   const [maxDurationFilter, setMaxDurationFilter] = useState<number>(30);
+  const [esgFilter, setEsgFilter] = useState<NonNullable<ScreenerFilterInput['esgFilter']>>('ALL');
+  const [showWatchlistForm, setShowWatchlistForm] = useState(false);
+  const [watchTargetId, setWatchTargetId] = useState(issuers[0]?.id ?? 'iss-01');
+  const [watchReason, setWatchReason] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [compareResult, setCompareResult] = useState<{
@@ -98,16 +123,20 @@ export function ResearchView({
   const issuerNotes = researchNotes.filter((n) => n.issuerId === selectedIssuer.id);
   const issuerBriefs = aiBriefs.filter((b) => b.issuerId === selectedIssuer.id);
 
-  const filteredSecurities = securities.filter((s) => {
-    if (sectorFilter !== 'ALL' && s.sector !== sectorFilter) return false;
-    if (s.liquidityScore < minLiquidityFilter) return false;
-    if (s.effectiveDuration > maxDurationFilter) return false;
-    return true;
+  const screenedRows = screenFixedIncomeSecurities(securities, issuers, watchlist, {
+    query: screenerQuery,
+    sector: sectorFilter,
+    minRating: minRatingFilter,
+    minYieldPct: minYieldFilter,
+    maxDurationYrs: maxDurationFilter,
+    minLiquidityScore: minLiquidityFilter,
+    esgFilter,
   });
 
   const sectors = ['ALL', ...Array.from(new Set(securities.map((s) => s.sector)))];
   const reviewPerm = canPerformAction(activeRole, 'APPROVE_AI_BRIEF');
   const creditEventPerm = canPerformAction(activeRole, 'LOG_CREDIT_EVENT');
+  const watchlistPerm = canPerformAction(activeRole, 'MANAGE_WATCHLIST');
 
   const handleCompareIssuers = async () => {
     setCompareLoading(true);
@@ -950,47 +979,114 @@ export function ResearchView({
             )}
           </Panel>
 
-          {/* Relative-Value Screener (RS-06) */}
+          {/* Relative-Value & ESG Screener (RS-06 / Sec 4.2) */}
           <Panel
-            title="Fixed-Income Relative-Value Screener"
-            subtitle="Screen universe by sector, yield, OAS, duration, rating, and liquidity score"
+            title="Fixed-Income Relative-Value &amp; ESG Screener (Sec. 4.2)"
+            subtitle="Screen universe by issuer/ISIN, sector, rating floor, yield, duration, liquidity &amp; ESG exclusion status"
             action={
-              <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-mono text-slate-500">
+                {screenedRows.length} / {securities.length} securities
+              </span>
+            }
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-3">
+              <input
+                type="search"
+                aria-label="Search screener by issuer or security"
+                value={screenerQuery}
+                onChange={(e) => setScreenerQuery(e.target.value)}
+                placeholder="Issuer / ISIN / bond..."
+                className="col-span-2 px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded"
+              />
+              <select
+                aria-label="Filter screener by sector"
+                value={sectorFilter}
+                onChange={(e) => setSectorFilter(e.target.value)}
+                className="px-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded"
+              >
+                {sectors.map((s) => (
+                  <option key={s} value={s}>
+                    {s === 'ALL' ? 'All Sectors' : s}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter screener by minimum rating"
+                value={minRatingFilter}
+                onChange={(e) => setMinRatingFilter(e.target.value as CreditRating | 'ALL')}
+                className="px-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded font-mono"
+              >
+                <option value="ALL">Min Rat: All</option>
+                <option value="AAA">AAA Only</option>
+                <option value="AA-">AA- &amp; Above</option>
+                <option value="A-">A- &amp; Above</option>
+                <option value="BBB-">IG (BBB-)</option>
+              </select>
+              <select
+                aria-label="Filter screener by minimum yield"
+                value={minYieldFilter}
+                onChange={(e) => setMinYieldFilter(Number(e.target.value))}
+                className="px-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded font-mono"
+              >
+                <option value={0}>Min YTM: All</option>
+                <option value={4.5}>YTM &gt;= 4.5%</option>
+                <option value={5.0}>YTM &gt;= 5.0%</option>
+                <option value={6.0}>YTM &gt;= 6.0%</option>
+              </select>
+              <select
+                aria-label="Filter screener by max duration"
+                value={maxDurationFilter}
+                onChange={(e) => setMaxDurationFilter(Number(e.target.value))}
+                className="px-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded font-mono"
+              >
+                <option value={30}>Max Dur: All</option>
+                <option value={5}>Dur &lt;= 5y</option>
+                <option value={10}>Dur &lt;= 10y</option>
+              </select>
+              <select
+                aria-label="Filter screener by ESG profile"
+                value={esgFilter}
+                onChange={(e) => setEsgFilter(e.target.value as NonNullable<ScreenerFilterInput['esgFilter']>)}
+                className="px-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded"
+              >
+                <option value="ALL">ESG: All</option>
+                <option value="AA+ Only">ESG AA / AAA Only</option>
+                <option value="Exclude ESG Flagged">Exclude ESG Flagged</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs">
+              <div className="flex items-center gap-2">
+                <label htmlFor="screener-min-liq" className="text-slate-600">Min Liquidity</label>
                 <select
-                  aria-label="Filter screener by sector"
-                  value={sectorFilter}
-                  onChange={(e) => setSectorFilter(e.target.value)}
-                  className="px-2.5 py-1 text-xs bg-slate-50 border border-slate-200 rounded"
-                >
-                  {sectors.map((s) => (
-                    <option key={s} value={s}>
-                      {s === 'ALL' ? 'All Sectors' : s}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter screener by max duration"
-                  value={maxDurationFilter}
-                  onChange={(e) => setMaxDurationFilter(Number(e.target.value))}
-                  className="px-2.5 py-1 text-xs bg-slate-50 border border-slate-200 rounded font-mono"
-                >
-                  <option value={30}>Max Dur: All</option>
-                  <option value={5}>Dur &lt;= 5y</option>
-                  <option value={10}>Dur &lt;= 10y</option>
-                </select>
-                <select
+                  id="screener-min-liq"
                   aria-label="Filter screener by minimum liquidity"
                   value={minLiquidityFilter}
                   onChange={(e) => setMinLiquidityFilter(Number(e.target.value))}
-                  className="px-2.5 py-1 text-xs bg-slate-50 border border-slate-200 rounded font-mono"
+                  className="px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded font-mono"
                 >
-                  <option value={0}>Liq: All</option>
-                  <option value={75}>Liq &gt;= 75</option>
-                  <option value={85}>Liq &gt;= 85</option>
+                  <option value={0}>All</option>
+                  <option value={75}>&gt;= 75</option>
+                  <option value={85}>&gt;= 85</option>
                 </select>
               </div>
-            }
-          >
+              <button
+                type="button"
+                onClick={() => {
+                  setScreenerQuery('');
+                  setSectorFilter('ALL');
+                  setMinRatingFilter('ALL');
+                  setMinYieldFilter(0);
+                  setMaxDurationFilter(30);
+                  setMinLiquidityFilter(0);
+                  setEsgFilter('ALL');
+                }}
+                className="text-blue-700 hover:underline font-medium"
+              >
+                Reset Screener Filters
+              </button>
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -998,14 +1094,16 @@ export function ResearchView({
                     <th className="py-2 pr-3">Security</th>
                     <th className="py-2 pr-3">Sector</th>
                     <th className="py-2 pr-3">Rating</th>
+                    <th className="py-2 pr-3">ESG</th>
                     <th className="py-2 pr-3 text-right">YTM</th>
                     <th className="py-2 pr-3 text-right">OAS</th>
                     <th className="py-2 pr-3 text-right">Dur</th>
-                    <th className="py-2 text-right">Liq</th>
+                    <th className="py-2 pr-3 text-right">Liq</th>
+                    <th className="py-2 text-right">Watchlist</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
-                  {filteredSecurities.map((sec) => (
+                  {screenedRows.map(({ security: sec, esgScore, onWatchlist }) => (
                     <tr
                       key={sec.id}
                       className={`hover:bg-slate-50 ${sec.issuerId === selectedIssuer.id ? 'bg-blue-50/40' : ''}`}
@@ -1021,6 +1119,19 @@ export function ResearchView({
                       </td>
                       <td className="py-2 pr-3 text-slate-600 whitespace-nowrap">{sec.sector}</td>
                       <td className="py-2 pr-3 font-mono text-slate-800">{sec.rating}</td>
+                      <td className="py-2 pr-3 font-mono whitespace-nowrap">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                            esgScore === 'Excluded'
+                              ? 'bg-red-100 text-red-800'
+                              : esgScore === 'BB'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-50 text-emerald-800'
+                          }`}
+                        >
+                          {esgScore}
+                        </span>
+                      </td>
                       <td className="py-2 pr-3 text-right font-mono tabular-nums text-slate-900">
                         {sec.yieldToMaturityPct.toFixed(2)}%
                       </td>
@@ -1030,7 +1141,180 @@ export function ResearchView({
                       <td className="py-2 pr-3 text-right font-mono tabular-nums text-slate-700">
                         {sec.effectiveDuration.toFixed(2)}y
                       </td>
-                      <td className="py-2 text-right font-mono tabular-nums text-slate-700">{sec.liquidityScore}</td>
+                      <td className="py-2 pr-3 text-right font-mono tabular-nums text-slate-700">{sec.liquidityScore}</td>
+                      <td className="py-2 text-right whitespace-nowrap">
+                        {onWatchlist ? (
+                          <span className="text-[11px] font-medium text-amber-700">On Watchlist</span>
+                        ) : (
+                          onAddWatchlistEntry && (
+                            <button
+                              type="button"
+                              disabled={!watchlistPerm.allowed}
+                              onClick={() =>
+                                onAddWatchlistEntry({
+                                  targetType: 'Security',
+                                  targetId: sec.id,
+                                  targetName: sec.description,
+                                  rating: sec.rating,
+                                  reason: `Added via Relative-Value Screener (${sec.yieldToMaturityPct.toFixed(2)}% YTM / +${sec.oasBps}bps).`,
+                                })
+                              }
+                              className="px-2 py-0.5 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 disabled:text-slate-400 rounded"
+                            >
+                              + Watch
+                            </button>
+                          )
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+
+          {/* Auditable Versioned Watchlist Queue (Sec 4.2) */}
+          <Panel
+            title="Auditable Issuer &amp; Security Watchlist (Versioned Governance)"
+            subtitle="Track credit deterioration alerts, pending approvals &amp; audit-trail version history"
+            action={
+              onAddWatchlistEntry && (
+                <button
+                  type="button"
+                  disabled={!watchlistPerm.allowed}
+                  title={watchlistPerm.reason}
+                  onClick={() => setShowWatchlistForm((v) => !v)}
+                  className="px-3 py-1 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 rounded whitespace-nowrap"
+                >
+                  {showWatchlistForm ? 'Cancel' : '+ Add Watchlist Target'}
+                </button>
+              )
+            }
+          >
+            {!watchlistPerm.allowed && (
+              <div className="mb-3">
+                <PermissionNotice message={watchlistPerm.reason ?? ''} />
+              </div>
+            )}
+
+            {showWatchlistForm && onAddWatchlistEntry && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const targetIssuer = issuers.find((i) => i.id === watchTargetId) ?? issuers[0];
+                  if (!watchReason.trim()) return;
+                  onAddWatchlistEntry({
+                    targetType: 'Issuer',
+                    targetId: targetIssuer.id,
+                    targetName: targetIssuer.name,
+                    rating: targetIssuer.rating,
+                    reason: watchReason.trim(),
+                  });
+                  setWatchReason('');
+                  setShowWatchlistForm(false);
+                }}
+                className="mb-4 p-3 bg-slate-50 border border-slate-200 rounded-md space-y-2.5 text-xs"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label htmlFor="wl-issuer" className="block font-medium text-slate-700 mb-1">Target Issuer</label>
+                    <select
+                      id="wl-issuer"
+                      value={watchTargetId}
+                      onChange={(e) => setWatchTargetId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                    >
+                      {issuers.map((iss) => (
+                        <option key={iss.id} value={iss.id}>
+                          {iss.ticker} — {iss.name} ({iss.rating})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="wl-reason" className="block font-medium text-slate-700 mb-1">Watchlist Rationale &amp; Trigger</label>
+                    <input
+                      id="wl-reason"
+                      type="text"
+                      required
+                      value={watchReason}
+                      onChange={(e) => setWatchReason(e.target.value)}
+                      placeholder="e.g. Covenant headroom tightening below 1.25x or refinancing overhang..."
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded"
+                  >
+                    Submit Watchlist Entry
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                    <th className="py-2 pr-3">ID · Ver</th>
+                    <th className="py-2 pr-3">Target · Rating</th>
+                    <th className="py-2 pr-3">Rationale &amp; Owner</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {watchlist.map((w) => (
+                    <tr key={w.id}>
+                      <td className="py-2.5 pr-3 font-mono whitespace-nowrap">
+                        <div className="text-slate-900 font-medium">{w.id}</div>
+                        <div className="text-[11px] text-slate-500">{w.version}</div>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold text-slate-900">{w.targetName}</div>
+                        <div className="text-[11px] font-mono text-slate-500">{w.targetType} · {w.rating}</div>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <div className="text-slate-700">{w.reason}</div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{w.owner} · {w.updatedAt}</div>
+                      </td>
+                      <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <StatusIndicator
+                          level={
+                            w.status === 'Watchlist Active'
+                              ? 'warning'
+                              : w.status === 'Pending Approval'
+                                ? 'pending'
+                                : 'nominal'
+                          }
+                          label={w.status}
+                        />
+                      </td>
+                      <td className="py-2.5 text-right whitespace-nowrap space-x-1.5">
+                        {onApproveWatchlistEntry && w.status === 'Pending Approval' && (
+                          <button
+                            type="button"
+                            disabled={!watchlistPerm.allowed}
+                            onClick={() => onApproveWatchlistEntry(w.id)}
+                            className="px-2 py-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 disabled:text-slate-400 rounded"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {onRemoveWatchlistEntry && w.status !== 'Removed' && (
+                          <button
+                            type="button"
+                            disabled={!watchlistPerm.allowed}
+                            onClick={() => onRemoveWatchlistEntry(w.id)}
+                            className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:text-slate-400 rounded"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

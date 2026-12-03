@@ -179,6 +179,7 @@ export interface Security {
   dailyVolumeUsdM: number;
   issueSizeUsdM: number;
   benchmarkWeightPct: number;
+  esgScore?: 'AAA' | 'AA' | 'A' | 'BBB' | 'BB' | 'Excluded';
 }
 
 export interface Position {
@@ -1113,6 +1114,165 @@ export interface ConductWhistleblowingReport {
   status: 'Open Investigation' | 'Escalated' | 'Closed';
   resolutionNote?: string;
 }
+
+export interface WatchlistEntry {
+  id: string;
+  targetType: 'Issuer' | 'Security';
+  targetId: string;
+  targetName: string;
+  rating: CreditRating;
+  reason: string;
+  owner: string;
+  version: string;
+  status: 'Watchlist Active' | 'Pending Approval' | 'Removed';
+  updatedAt: string;
+}
+
+export interface ScreenerFilterInput {
+  query?: string;
+  sector?: string;
+  minRating?: CreditRating | 'ALL';
+  minYieldPct?: number;
+  maxDurationYrs?: number;
+  minLiquidityScore?: number;
+  esgFilter?: 'ALL' | 'AA+ Only' | 'Exclude ESG Flagged';
+}
+
+export interface ScreenerSecurityRow {
+  security: Security;
+  esgScore: 'AAA' | 'AA' | 'A' | 'BBB' | 'BB' | 'Excluded';
+  esgFlags: string[];
+  onWatchlist: boolean;
+}
+
+export interface ErmRiskRegisterItem {
+  id: string;
+  riskTitle: string;
+  category: 'Market & Liquidity' | 'Credit & Concentration' | 'Operational & Cyber' | 'AI & Model' | 'Regulatory & Conduct';
+  owner: string;
+  likelihood: 'Low' | 'Medium' | 'High';
+  impact: 'Low' | 'Medium' | 'High';
+  residualSeverity: 'Nominal' | 'Elevated' | 'Critical';
+  treatmentPlan: string;
+  linkedControl: string;
+  nextReviewDate: string;
+  status: 'Active' | 'Mitigated' | 'Escalated';
+}
+
+export interface AiCopilotInteraction {
+  id: string;
+  domain: 'Research & Thesis' | 'Portfolio & Scenario' | 'Compliance & Policy';
+  question: string;
+  answer: string;
+  hypotheticalLabel: boolean;
+  citedSources: string[];
+  limitations: string;
+  modelVersion: string;
+  createdAt: string;
+  piiRedacted: boolean;
+  reviewStatus: 'Pending Human Review' | 'Approved' | 'Rejected';
+  reviewer?: string;
+  reviewedAt?: string;
+}
+
+export interface StrategyRollupRow {
+  portfolioId: string;
+  portfolioName: string;
+  strategyType: string;
+  mandateVersion: string;
+  navUsdM: number;
+  allocationPct: number;
+  effectiveDuration: number;
+  yieldToMaturityPct: number;
+  oasBps: number;
+  trackingErrorBps: number;
+  activeReturnBps: number;
+  isolationStatus: 'Isolated & Reconciled';
+}
+
+export interface MultiStrategyConsolidation {
+  totalNavUsdM: number;
+  strategyCount: number;
+  weightedDuration: number;
+  weightedYieldPct: number;
+  weightedOasBps: number;
+  weightedTrackingErrorBps: number;
+  rows: StrategyRollupRow[];
+}
+
+export interface JurisdictionRuleMapping {
+  id: string;
+  jurisdiction: 'Singapore (MAS)' | 'EU / Norway (UCITS / GDPR)' | 'United States (SEC)';
+  regulation: string;
+  enforcedControl: string;
+  crossBorderStatus: 'Approved' | 'Restricted Transfer' | 'Pending Review';
+  approvedBy: string;
+  lastReviewedAt: string;
+}
+
+export interface ReportTranslationRecord {
+  id: string;
+  reportId: string;
+  language: 'English' | 'Norwegian' | 'Mandarin' | 'German';
+  translatedSummary: string;
+  translatorEngine: string;
+  reviewStatus: 'Pending Review' | 'Approved';
+  reviewedBy?: string;
+  approvedAt?: string;
+}
+
+export interface ApiCatalogEndpoint {
+  id: string;
+  path: string;
+  method: 'GET' | 'POST';
+  version: string;
+  category: 'Portfolio & Holdings' | 'Pre-Trade & Compliance' | 'Market & Risk Analytics' | 'Client Reporting';
+  owner: string;
+  authMode: 'OAuth2 Bearer + mTLS' | 'HMAC Signed Key';
+  rateLimitRpm: number;
+  calls24h: number;
+  p95LatencyMs: number;
+  errorRatePct: number;
+  blockedViolations24h: number;
+  status: 'Operational' | 'Degraded' | 'Rate-Limited';
+  featureFlagEnabled: boolean;
+}
+
+export interface ApiIntegrationConnection {
+  id: string;
+  partnerName: string;
+  integrationType: 'Custodian' | 'Market Data' | 'Client Portal API' | 'Webhook';
+  scope: string;
+  lastSyncAt: string;
+  status: 'Connected' | 'Sandbox' | 'Paused';
+}
+
+export interface PlatformFeatureRecord {
+  id: string;
+  phase:
+    | 'Phase 1 - Foundation'
+    | 'Phase 2 - Investment Workflow'
+    | 'Phase 3 - Risk & Operations'
+    | 'Phase 4 - AI Enablement'
+    | 'Phase 5 - Scale';
+  name: string;
+  owner: string;
+  priority: 'Must Have' | 'Should Have';
+  status: 'Released' | 'Staging / Testing' | 'Backlog' | 'Rolled Back';
+  acceptanceCriteria: string;
+  linkedControlAndObligation: string;
+  testStatus: 'Passed' | 'Pending';
+  releaseApprovedBy?: string;
+  version: string;
+  releaseNotes: string;
+  featureFlagEnabled: boolean;
+  usage24h: number;
+  p95LatencyMs: number;
+  errorRatePct: number;
+  lastQuarterlyReview: string;
+  evidenceRef: string;
+}
+
 
 
 
