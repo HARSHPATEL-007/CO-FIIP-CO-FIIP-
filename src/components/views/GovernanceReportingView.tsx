@@ -5,6 +5,8 @@ import {
   ClientReport,
   ClientServiceInquiry,
   ComplianceSurveillanceCase,
+  ConductWhistleblowingReport,
+  ConflictsRegisterEntry,
   DataQualityIssue,
   DataResidencyPolicy,
   DataSnapshotRecord,
@@ -13,12 +15,14 @@ import {
   GovernedAIModel,
   InsiderListEntry,
   Mandate,
+  MarketingReviewItem,
   Portfolio,
   RegulatoryObligation,
   RiskException,
   TradeBreak,
   UserRole,
 } from '../../domain/types';
+import { calculateDqRuleMatrixSummary } from '../../domain/analytics';
 import { canPerformAction } from '../../domain/compliance';
 import { AttributionWaterfallChart, DataLineageDiagram } from '../charts/SvgCharts';
 import { Panel, PermissionNotice, SectionTabs, StatusIndicator } from '../ui/DataPrimitives';
@@ -53,6 +57,12 @@ export function GovernanceReportingView({
   residencyPolicy,
   exceptions = [],
   tradeBreaks = [],
+  conflictsRegister = [],
+  marketingReviews = [],
+  conductReports = [],
+  onReviewMarketingItem,
+  onSubmitConductReport,
+  onUpdateConductReport,
   onUpdateReportNarrative,
   onApproveAndDistributeReport,
   onGenerateCustomReport,
@@ -94,6 +104,24 @@ export function GovernanceReportingView({
   residencyPolicy?: DataResidencyPolicy;
   exceptions?: RiskException[];
   tradeBreaks?: TradeBreak[];
+  conflictsRegister?: ConflictsRegisterEntry[];
+  marketingReviews?: MarketingReviewItem[];
+  conductReports?: ConductWhistleblowingReport[];
+  onReviewMarketingItem?: (
+    itemId: string,
+    status: 'Approved' | 'Revision Requested',
+    note: string
+  ) => void;
+  onSubmitConductReport?: (payload: {
+    category: ConductWhistleblowingReport['category'];
+    summary: string;
+    anonymous: boolean;
+  }) => void;
+  onUpdateConductReport?: (
+    reportId: string,
+    status: ConductWhistleblowingReport['status'],
+    note: string
+  ) => void;
   onUpdateReportNarrative: (reportId: string, editedNarrative: string, originalNarrative?: string) => void;
   onApproveAndDistributeReport: (reportId: string) => void;
   onGenerateCustomReport?: (payload: {
@@ -221,19 +249,28 @@ export function GovernanceReportingView({
   const [aiSources, setAiSources] = useState('');
   const [aiIntakeError, setAiIntakeError] = useState<string | null>(null);
   const [modelChangeNoteMap, setModelChangeNoteMap] = useState<Record<string, string>>({});
+  const [mktNoteMap, setMktNoteMap] = useState<Record<string, string>>({});
+  const [showConductForm, setShowConductForm] = useState(false);
+  const [conductCat, setConductCat] = useState<ConductWhistleblowingReport['category']>('Whistleblowing / Confidential');
+  const [conductSummary, setConductSummary] = useState('');
+  const [conductAnon, setConductAnon] = useState(true);
+  const [conductNoteMap, setConductNoteMap] = useState<Record<string, string>>({});
 
   const selectedReport = reports.find((r) => r.id === selectedReportId) ?? reports[0];
   const compareReport = reports.find((r) => r.id === compareReportId) ?? reports[0];
   const selectedSnapshot = dataSnapshots.find((s) => s.snapshotId === selectedSnapshotId) ?? dataSnapshots[0];
   const reportApprovePerm = canPerformAction(activeRole, 'APPROVE_CLIENT_REPORT');
   const compliancePerm = canPerformAction(activeRole, 'MANAGE_COMPLIANCE_SURVEILLANCE');
+  const marketingConductPerm = canPerformAction(activeRole, 'REVIEW_MARKETING_AND_CONDUCT');
   const dataReleasePerm = canPerformAction(activeRole, 'APPROVE_DATA_RELEASE');
   const modelChangePerm = canPerformAction(activeRole, 'PROPOSE_MODEL_CHANGE');
   const clientServicePerm = canPerformAction(activeRole, 'RESPOND_CLIENT_INQUIRY');
+  const dqRuleMatrix = calculateDqRuleMatrixSummary(dataSources, dataIssues);
 
   const pendingSurveillanceCount =
     surveillanceCases.filter((c) => c.status === 'Pending Review').length +
-    complaints.filter((c) => c.status === 'Investigating').length;
+    complaints.filter((c) => c.status === 'Investigating').length +
+    marketingReviews.filter((m) => m.complianceStatus === 'Pending Compliance Review').length;
 
   const handleRunComplianceAnomalyTriage = async () => {
     setTriageLoading(true);
@@ -1276,6 +1313,279 @@ export function GovernanceReportingView({
               ))}
             </div>
           </Panel>
+
+          {/* CM-05: Marketing & Client Communication Review + Conflicts Register + Confidential Whistleblowing */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            {marketingReviews.length > 0 && (
+              <Panel
+                title="Marketing &amp; Client Communication Review (CM-05)"
+                subtitle="Compliance pre-clearance of factsheets, performance claims, and AI commentary disclosures"
+              >
+                {!marketingConductPerm.allowed && (
+                  <div className="mb-3">
+                    <PermissionNotice message={marketingConductPerm.reason ?? ''} />
+                  </div>
+                )}
+                <div className="space-y-3 text-xs">
+                  {marketingReviews.map((item) => (
+                    <div key={item.id} className="p-3 border border-slate-200 rounded-md space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-slate-900">
+                          {item.id} · {item.assetType}
+                        </span>
+                        <StatusIndicator
+                          level={
+                            item.complianceStatus === 'Approved'
+                              ? 'nominal'
+                              : item.complianceStatus === 'Revision Requested'
+                                ? 'breach'
+                                : 'pending'
+                          }
+                          label={item.complianceStatus}
+                        />
+                      </div>
+                      <div className="font-medium text-slate-800">{item.title}</div>
+                      <div className="text-slate-500">
+                        Owner: {item.owner} · Submitted {item.submittedAt} · Disclosures Verified:{' '}
+                        {item.disclosureChecked ? 'Yes' : 'Pending'}
+                      </div>
+                      {item.reviewerNote && (
+                        <div className="p-2 bg-slate-50 border border-slate-200 rounded text-slate-700">
+                          Reviewer Note: {item.reviewerNote}
+                        </div>
+                      )}
+                      {item.complianceStatus !== 'Approved' && onReviewMarketingItem && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            aria-label={`Marketing review note for ${item.id}`}
+                            value={mktNoteMap[item.id] ?? ''}
+                            onChange={(e) => setMktNoteMap((p) => ({ ...p, [item.id]: e.target.value }))}
+                            placeholder="Enter GIPS / fee disclosure attestation note..."
+                            className="flex-1 min-w-[180px] px-2.5 py-1 border border-slate-300 rounded text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={!marketingConductPerm.allowed}
+                            onClick={() =>
+                              onReviewMarketingItem(
+                                item.id,
+                                'Approved',
+                                mktNoteMap[item.id]?.trim() || 'Verified balanced risk/yield disclosures & net-of-fee metrics.'
+                              )
+                            }
+                            className="px-2.5 py-1 font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 rounded whitespace-nowrap"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!marketingConductPerm.allowed}
+                            onClick={() =>
+                              onReviewMarketingItem(
+                                item.id,
+                                'Revision Requested',
+                                mktNoteMap[item.id]?.trim() || 'Attach benchmark period comparison and drawdown footnote.'
+                              )
+                            }
+                            className="px-2.5 py-1 font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 disabled:text-slate-400 rounded whitespace-nowrap"
+                          >
+                            Request Revision
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+            )}
+
+            {conflictsRegister.length > 0 && (
+              <Panel
+                title="Conflicts-of-Interest Register &amp; Revenue-Sharing Policy"
+                subtitle="Institutional controls preventing soft-dollar inducements, affiliated bias, and unfair trade allocation"
+              >
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                        <th className="py-2 pr-3">Conflict Area · Owner</th>
+                        <th className="py-2 pr-3">Mitigation Control</th>
+                        <th className="py-2 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {conflictsRegister.map((cf) => (
+                        <tr key={cf.id}>
+                          <td className="py-2.5 pr-3 align-top">
+                            <div className="font-medium text-slate-900">{cf.category}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {cf.owner} · Audited {cf.lastAuditedAt}
+                            </div>
+                          </td>
+                          <td className="py-2.5 pr-3 align-top text-slate-600">
+                            <div>{cf.mitigationControl}</div>
+                            <div className="text-[11px] font-mono text-emerald-700 mt-0.5">
+                              Revenue Sharing: {cf.revenueSharingAllowed ? 'Permitted' : 'Prohibited (0 bps)'}
+                            </div>
+                          </td>
+                          <td className="py-2.5 align-top text-right whitespace-nowrap">
+                            <StatusIndicator
+                              level={cf.status === 'Controlled' ? 'nominal' : cf.status === 'Monitoring' ? 'warning' : 'breach'}
+                              label={cf.status}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            )}
+          </div>
+
+          {/* CM-08: Confidential Whistleblowing & Conduct Escalation Channel */}
+          <Panel
+            title="Confidential Whistleblowing &amp; Conduct Escalation (CM-08)"
+            subtitle="Protected intake channel for policy breaches, allocation concerns, and marketing anomalies with Compliance investigation tracking"
+            action={
+              onSubmitConductReport && (
+                <button
+                  type="button"
+                  onClick={() => setShowConductForm((v) => !v)}
+                  className="px-3 py-1 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded whitespace-nowrap"
+                >
+                  {showConductForm ? 'Cancel' : '+ Submit Protected Report'}
+                </button>
+              )
+            }
+          >
+            <div className="space-y-3 text-xs">
+              {showConductForm && onSubmitConductReport && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!conductSummary.trim()) return;
+                    onSubmitConductReport({
+                      category: conductCat,
+                      summary: conductSummary.trim(),
+                      anonymous: conductAnon,
+                    });
+                    setConductSummary('');
+                    setShowConductForm(false);
+                  }}
+                  className="p-3.5 bg-slate-50 border border-slate-200 rounded-md space-y-3"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label htmlFor="wb-cat" className="block font-medium text-slate-700 mb-1">Escalation Category</label>
+                      <select
+                        id="wb-cat"
+                        value={conductCat}
+                        onChange={(e) => setConductCat(e.target.value as ConductWhistleblowingReport['category'])}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                      >
+                        <option value="Whistleblowing / Confidential">Whistleblowing / Confidential</option>
+                        <option value="Conduct Breach">Conduct Breach</option>
+                        <option value="Allocation Anomaly">Allocation Anomaly</option>
+                        <option value="Marketing Claim">Marketing Claim</option>
+                      </select>
+                    </div>
+                    <div className="md:col-span-2">
+                      <label htmlFor="wb-sum" className="block font-medium text-slate-700 mb-1">Protected Report Details</label>
+                      <input
+                        id="wb-sum"
+                        type="text"
+                        required
+                        value={conductSummary}
+                        onChange={(e) => setConductSummary(e.target.value)}
+                        placeholder="Describe observed conduct concern, order reference, or policy breach..."
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={conductAnon}
+                        onChange={(e) => setConductAnon(e.target.checked)}
+                      />
+                      <span>Route as Anonymous / Restricted-Access Whistleblowing Intake</span>
+                    </label>
+                    <button type="submit" className="px-3.5 py-1.5 font-medium text-white bg-blue-700 hover:bg-blue-800 rounded">
+                      Route to Compliance Officer
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {conductReports.map((rep) => (
+                <div key={rep.id} className="p-3 border border-slate-200 rounded-md space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-slate-900">
+                      {rep.id} · {rep.category}
+                    </span>
+                    <StatusIndicator
+                      level={rep.status === 'Closed' ? 'nominal' : rep.status === 'Escalated' ? 'breach' : 'warning'}
+                      label={`${rep.status} · ${rep.confidentialityLevel}`}
+                    />
+                  </div>
+                  <p className="text-slate-700">{rep.summary}</p>
+                  <div className="text-slate-500">
+                    Lead Investigator: {rep.investigator} · Logged {rep.submittedAt}
+                  </div>
+                  {rep.resolutionNote && (
+                    <div className="p-2 bg-slate-50 border border-slate-200 rounded text-slate-700">
+                      Investigation Outcome: {rep.resolutionNote}
+                    </div>
+                  )}
+                  {rep.status !== 'Closed' && onUpdateConductReport && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        aria-label={`Conduct investigation note for ${rep.id}`}
+                        value={conductNoteMap[rep.id] ?? ''}
+                        onChange={(e) => setConductNoteMap((p) => ({ ...p, [rep.id]: e.target.value }))}
+                        placeholder="Enter Compliance investigation findings..."
+                        className="flex-1 min-w-[200px] px-2.5 py-1 border border-slate-300 rounded text-xs"
+                      />
+                      {rep.status === 'Open Investigation' && (
+                        <button
+                          type="button"
+                          disabled={!marketingConductPerm.allowed}
+                          onClick={() =>
+                            onUpdateConductReport(
+                              rep.id,
+                              'Escalated',
+                              conductNoteMap[rep.id]?.trim() || 'Escalated to Independent Audit Committee Chair.'
+                            )
+                          }
+                          className="px-2.5 py-1 font-medium text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 rounded whitespace-nowrap"
+                        >
+                          Escalate to Board
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!marketingConductPerm.allowed}
+                        onClick={() =>
+                          onUpdateConductReport(
+                            rep.id,
+                            'Closed',
+                            conductNoteMap[rep.id]?.trim() || 'Remediation verified and closed by Compliance Officer.'
+                          )
+                        }
+                        className="px-2.5 py-1 font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 rounded whitespace-nowrap"
+                      >
+                        Close Case
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Panel>
         </div>
       )}
 
@@ -1388,6 +1698,48 @@ export function GovernanceReportingView({
               </div>
             </Panel>
           </div>
+
+          {/* 8-Rule Data Quality Validation Matrix (DA-05) */}
+          <Panel
+            title="8-Rule Data Quality Validation Engine Matrix (DA-05)"
+            subtitle="Automated completeness, format, range, duplicate, stale-price, outlier, cross-field, and custodian reconciliation checks"
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                    <th className="py-2 pr-3">Validation Rule</th>
+                    <th className="py-2 pr-3 text-right">Records Evaluated</th>
+                    <th className="py-2 pr-3 text-right">Open Failures</th>
+                    <th className="py-2 pr-3 text-right">Pass Rate</th>
+                    <th className="py-2 text-right">Gate State</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {dqRuleMatrix.map((rule) => (
+                    <tr key={rule.ruleName} className="hover:bg-slate-50">
+                      <td className="py-2 pr-3 font-medium text-slate-900">{rule.ruleName}</td>
+                      <td className="py-2 pr-3 text-right font-mono tabular-nums text-slate-700">
+                        {rule.recordsEvaluated.toLocaleString()}
+                      </td>
+                      <td className={`py-2 pr-3 text-right font-mono tabular-nums ${rule.failuresOpen > 0 ? 'text-amber-700 font-semibold' : 'text-slate-600'}`}>
+                        {rule.failuresOpen}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono tabular-nums font-medium text-slate-900">
+                        {rule.passRatePct.toFixed(2)}%
+                      </td>
+                      <td className="py-2 text-right whitespace-nowrap">
+                        <StatusIndicator
+                          level={rule.status === 'Pass' ? 'nominal' : rule.status === 'Warning' ? 'warning' : 'breach'}
+                          label={rule.status}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
 
           {/* DA-07 Snapshots & DA-08 Access Control */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
@@ -1741,7 +2093,20 @@ export function GovernanceReportingView({
                             <div className="font-semibold text-slate-900">
                               {mod.name} <span className="font-mono font-normal text-slate-500">{mod.version}</span>
                             </div>
-                            <div className="text-slate-500 mt-0.5">Oversight: {mod.oversightMode}</div>
+                            <div className="text-slate-500 mt-0.5">
+                              Oversight: {mod.oversightMode}
+                              {mod.useRestriction ? ` · Boundary: ${mod.useRestriction}` : ''}
+                            </div>
+                            {mod.fairnessAssessment && (
+                              <div className="text-[11px] text-emerald-700 mt-0.5">
+                                Fairness ({mod.fairnessAssessment.status}): {mod.fairnessAssessment.scope}
+                              </div>
+                            )}
+                            {mod.validationDimensions && (
+                              <div className="text-[11px] text-slate-500 mt-1">
+                                7-Dim Val: {mod.validationDimensions.conceptualSoundness.split(';')[0]} · Backtest: {mod.validationDimensions.backtesting} · Challenge: {mod.validationDimensions.independentChallenge}
+                              </div>
+                            )}
                             {mod.lastChangeNote && (
                               <div className="text-[11px] text-slate-600 mt-0.5">
                                 Change: {mod.lastChangeNote} {mod.postImplReviewStatus ? `(${mod.postImplReviewStatus})` : ''}

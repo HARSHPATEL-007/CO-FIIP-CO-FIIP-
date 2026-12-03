@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { AIBrief, Issuer, MacroIndicator, ResearchNote, Security, UserRole } from '../../domain/types';
+import {
+  AIBrief,
+  Issuer,
+  MacroIndicator,
+  PrimaryIssuanceEvent,
+  ResearchNote,
+  SectorResearchCoverage,
+  Security,
+  UserRole,
+} from '../../domain/types';
 import { canPerformAction } from '../../domain/compliance';
 import { Panel, PermissionNotice, SectionTabs, StatusIndicator } from '../ui/DataPrimitives';
 
@@ -12,6 +21,8 @@ export function ResearchView({
   researchNotes,
   aiBriefs,
   macroIndicators,
+  sectorResearch = [],
+  primaryIssuance = [],
   onAddResearchNote,
   onAddAIBrief,
   onReviewAIBrief,
@@ -24,6 +35,8 @@ export function ResearchView({
   researchNotes: ResearchNote[];
   aiBriefs: AIBrief[];
   macroIndicators: MacroIndicator[];
+  sectorResearch?: SectorResearchCoverage[];
+  primaryIssuance?: PrimaryIssuanceEvent[];
   onAddResearchNote: (note: Omit<ResearchNote, 'id' | 'createdAt'>) => void;
   onAddAIBrief: (brief: AIBrief) => void;
   onReviewAIBrief: (
@@ -232,42 +245,139 @@ export function ResearchView({
       </div>
 
       {researchTab === 'macro' && (
-        <Panel
-          title="Macroeconomic, Rates, Central Bank & Issuance Research (RS-02)"
-          subtitle="Sovereign curve, inflation expectations, policy trajectory, corporate fundamentals & primary market flows"
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-medium">
-                  <th className="py-2 pr-3">Domain</th>
-                  <th className="py-2 pr-3">Indicator</th>
-                  <th className="py-2 pr-3 font-mono">Current Level</th>
-                  <th className="py-2 pr-3 font-mono">Prior</th>
-                  <th className="py-2 pr-3">Regime</th>
-                  <th className="py-2">Fixed-Income Strategy Takeaway</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {macroIndicators.map((m) => (
-                  <tr key={m.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 pr-3 font-medium text-slate-800 whitespace-nowrap">{m.category}</td>
-                    <td className="py-2.5 pr-3 font-semibold text-slate-900">{m.metric}</td>
-                    <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-900">{m.currentValue}</td>
-                    <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-500">{m.priorValue}</td>
-                    <td className="py-2.5 pr-3 whitespace-nowrap">
-                      <StatusIndicator
-                        level={m.regimeSignal === 'Accommodative' ? 'nominal' : m.regimeSignal === 'Watch' ? 'warning' : 'pending'}
-                        label={m.regimeSignal}
-                      />
-                    </td>
-                    <td className="py-2.5 text-slate-600">{m.commentary}</td>
+        <div className="space-y-5">
+          <Panel
+            title="Macroeconomic, Rates, Central Bank &amp; Issuance Research (RS-02)"
+            subtitle="Sovereign curve, inflation expectations, policy trajectory, corporate fundamentals & primary market flows"
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                    <th className="py-2 pr-3">Domain</th>
+                    <th className="py-2 pr-3">Indicator</th>
+                    <th className="py-2 pr-3 font-mono">Current Level</th>
+                    <th className="py-2 pr-3 font-mono">Prior</th>
+                    <th className="py-2 pr-3">Regime</th>
+                    <th className="py-2">Fixed-Income Strategy Takeaway</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {macroIndicators.map((m) => (
+                    <tr key={m.id} className="hover:bg-slate-50">
+                      <td className="py-2.5 pr-3 font-medium text-slate-800 whitespace-nowrap">{m.category}</td>
+                      <td className="py-2.5 pr-3 font-semibold text-slate-900">{m.metric}</td>
+                      <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-900">{m.currentValue}</td>
+                      <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-500">{m.priorValue}</td>
+                      <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <StatusIndicator
+                          level={m.regimeSignal === 'Accommodative' ? 'nominal' : m.regimeSignal === 'Watch' ? 'warning' : 'pending'}
+                          label={m.regimeSignal}
+                        />
+                      </td>
+                      <td className="py-2.5 text-slate-600">{m.commentary}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+
+          {(sectorResearch.length > 0 || primaryIssuance.length > 0) && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {sectorResearch.length > 0 && (
+                <div className="lg:col-span-7">
+                  <Panel
+                    title="9-Sector Fixed-Income Research Coverage Matrix"
+                    subtitle="Financials, Utilities, Energy, Industrials, Consumer, Real Estate, Sovereigns, Municipals &amp; Structured"
+                  >
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                            <th className="py-2 pr-3">Sector · Analyst</th>
+                            <th className="py-2 pr-3">View</th>
+                            <th className="py-2 pr-3 text-right">Med OAS</th>
+                            <th className="py-2">Fundamental Catalyst</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {sectorResearch.map((sr) => (
+                            <tr key={sr.id} className="hover:bg-slate-50">
+                              <td className="py-2 pr-3 whitespace-nowrap">
+                                <div className="font-semibold text-slate-900">{sr.sectorName}</div>
+                                <div className="text-[11px] text-slate-500">{sr.leadAnalyst} · {sr.fundamentalTrend}</div>
+                              </td>
+                              <td className="py-2 pr-3 whitespace-nowrap">
+                                <StatusIndicator
+                                  level={
+                                    sr.spreadView === 'Overweight'
+                                      ? 'nominal'
+                                      : sr.spreadView === 'Underweight'
+                                        ? 'warning'
+                                        : 'pending'
+                                  }
+                                  label={sr.spreadView}
+                                />
+                              </td>
+                              <td className="py-2 pr-3 text-right font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                                {sr.oasMedianBps} bps
+                              </td>
+                              <td className="py-2 text-slate-600">{sr.keyCatalyst}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Panel>
+                </div>
+              )}
+
+              {primaryIssuance.length > 0 && (
+                <div className="lg:col-span-5">
+                  <Panel
+                    title="Primary Issuance Calendar &amp; ETF Flows"
+                    subtitle="New-issue concessions (NIC), bid-to-cover &amp; technical flow appetite"
+                  >
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                            <th className="py-2 pr-3">Issuer · Tenor</th>
+                            <th className="py-2 pr-3 text-right">Size · NIC</th>
+                            <th className="py-2 pr-3 text-right">ETF Flow</th>
+                            <th className="py-2 text-right">Book</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {primaryIssuance.map((ni) => (
+                            <tr key={ni.id}>
+                              <td className="py-2.5 pr-3">
+                                <div className="font-medium text-slate-900">{ni.issuer}</div>
+                                <div className="text-[11px] text-slate-500">{ni.sector} · {ni.tenor}</div>
+                              </td>
+                              <td className="py-2.5 pr-3 text-right font-mono tabular-nums whitespace-nowrap">
+                                <div>${ni.dealSizeUsdM}M</div>
+                                <div className="text-[11px] text-emerald-700">+{ni.newIssueConcessionBps} bps NIC</div>
+                              </td>
+                              <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                                +${ni.etfFlowUsdM}M
+                              </td>
+                              <td className="py-2.5 text-right whitespace-nowrap">
+                                <div className="font-mono font-semibold text-slate-800">{ni.bidToCoverX.toFixed(1)}x</div>
+                                <div className="text-[11px] text-slate-500">{ni.status}</div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Panel>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {researchTab === 'compare' && (

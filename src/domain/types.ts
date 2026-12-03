@@ -36,12 +36,22 @@ export type FixedIncomeSector =
   | 'IG Industrials'
   | 'IG Utilities'
   | 'High Yield'
+  | 'Municipals'
+  | 'EM Debt'
+  | 'ABS / CMBS'
   | 'Cash & T-Bills';
 
 export interface ClientRecord {
   id: string;
   name: string;
-  type: 'Sovereign Wealth' | 'Endowment' | 'Pension Fund' | 'Insurance General Account';
+  type:
+    | 'Sovereign Wealth'
+    | 'Endowment'
+    | 'Pension Fund'
+    | 'Insurance General Account'
+    | 'Adviser'
+    | 'Family Office'
+    | 'Retail';
   jurisdiction: string;
   baseCurrency: 'USD' | 'EUR' | 'GBP';
   riskTolerance: 'Conservative' | 'Moderate' | 'Opportunistic';
@@ -485,6 +495,21 @@ export interface GovernedAIModel {
   dataSourcesUsed: string[];
   lastChangeNote?: string;
   postImplReviewStatus?: 'Completed' | 'Scheduled' | 'Rolled Back';
+  useRestriction?: 'Inform' | 'Support' | 'Trigger';
+  validationDimensions?: {
+    conceptualSoundness: string;
+    dataQuality: string;
+    implementationTest: string;
+    benchmarking: string;
+    sensitivityAnalysis: string;
+    backtesting: string;
+    independentChallenge: string;
+  };
+  fairnessAssessment?: {
+    status: 'Passed' | 'Review Due';
+    scope: string;
+    lastTested: string;
+  };
 }
 
 export interface ClientReport {
@@ -871,6 +896,224 @@ export interface RiskAppetiteReviewRecord {
   outcome: 'Reaffirmed' | 'Tightened';
   notes: string;
 }
+
+export interface ProductShelfItem {
+  id: string;
+  name: string;
+  category:
+    | 'Core Bonds'
+    | 'Corporate Credit'
+    | 'Sovereigns'
+    | 'Municipals'
+    | 'EM Debt'
+    | 'Securitized Products'
+    | 'LDI'
+    | 'Model Portfolios';
+  eligibleSegments: Array<ClientRecord['type']>;
+  targetDurationRangeYrs: [number, number];
+  minCreditQuality: CreditRating;
+  liquidityProfile: 'High (T+1)' | 'Standard (T+3)' | 'Long-Term LDI';
+  incomeProfile: 'Capital Preservation' | 'Balanced Income' | 'High Income' | 'Liability Match';
+  taxExemptEligible: boolean;
+  expenseRatioBps: number;
+  maxConcentrationPct: number;
+  summary: string;
+}
+
+export interface SuitabilityProfileInput {
+  clientSegment: ClientRecord['type'];
+  riskTolerance: 'Conservative' | 'Moderate' | 'Opportunistic';
+  horizonYears: number;
+  liquidityNeed: 'High (T+1)' | 'Standard (T+3)' | 'Long-Term LDI';
+  incomeNeed: 'Capital Preservation' | 'Balanced Income' | 'High Income' | 'Liability Match';
+  taxExemptPreferred: boolean;
+  maxConcentrationCapPct: number;
+  regulatoryJurisdiction: string;
+}
+
+export interface SuitabilityResult {
+  productId: string;
+  productName: string;
+  category: ProductShelfItem['category'];
+  fitScore: number;
+  verdict: 'Suitable' | 'Conditional Match' | 'Unsuitable';
+  reasons: string[];
+}
+
+export interface ClientCouncilResolution {
+  id: string;
+  title: string;
+  category: 'Fee Policy' | 'Product Design' | 'Reporting Standards' | 'Conflicts & Allocation';
+  proposedBy: string;
+  targetScope: string;
+  status: 'Open Vote' | 'Adopted' | 'Under Review';
+  votesFor: number;
+  votesAgainst: number;
+  summary: string;
+}
+
+export interface ConflictsRegisterEntry {
+  id: string;
+  category: 'Affiliated Securities' | 'Cross-Trades' | 'Allocation Fairness' | 'Soft Dollars' | 'Vendor Relationships';
+  description: string;
+  revenueSharingAllowed: boolean;
+  mitigationControl: string;
+  owner: string;
+  lastAuditedAt: string;
+  status: 'Controlled' | 'Monitoring' | 'Escalated';
+}
+
+export interface FeeGovernanceBreakdown {
+  clientId: string;
+  managementFeeBps: number;
+  custodyAndAdminBps: number;
+  estTradingCostBps: number;
+  performanceFeeBps: number;
+  totalAllInExpenseBps: number;
+  revenueSharingPolicy: string;
+  independentAssuranceSchedule: string;
+}
+
+export interface SectorResearchCoverage {
+  id: string;
+  sectorName:
+    | 'Financials'
+    | 'Utilities'
+    | 'Energy'
+    | 'Industrials'
+    | 'Consumer'
+    | 'Real Estate'
+    | 'Sovereigns'
+    | 'Municipals'
+    | 'Structured Products';
+  spreadView: 'Overweight' | 'Neutral' | 'Underweight';
+  oasMedianBps: number;
+  fundamentalTrend: 'Improving' | 'Stable' | 'Cautious';
+  leadAnalyst: string;
+  keyCatalyst: string;
+}
+
+export interface PrimaryIssuanceEvent {
+  id: string;
+  issuer: string;
+  sector: string;
+  dealSizeUsdM: number;
+  tenor: string;
+  newIssueConcessionBps: number;
+  bidToCoverX: number;
+  etfFlowUsdM: number;
+  status: 'Pricing Today' | 'Books Open' | 'Priced' | 'Pipeline';
+}
+
+export interface DerivativeOverlayPosition {
+  id: string;
+  portfolioId: string;
+  instrument: string;
+  instrumentType: 'Treasury Futures' | 'Interest Rate Swap' | 'Rate Option Collar' | 'Tri-Party Repo' | 'Reverse Repo';
+  notionalUsdM: number;
+  direction: 'Long / Receive Fixed' | 'Short / Pay Fixed' | 'Lend Cash' | 'Borrow Cash';
+  durationContributionYears: number;
+  dv01UsdK: number;
+  financingRatePct: number;
+  postedCollateralUsdM: number;
+  active: boolean;
+  counterparty: string;
+}
+
+export interface CollateralSummary {
+  baseDurationYears: number;
+  hedgeDurationDeltaYears: number;
+  netEffectiveDurationYears: number;
+  netDv01DeltaUsdK: number;
+  grossRepoNotionalUsdM: number;
+  netRepoCashImpactUsdM: number;
+  totalPostedCollateralUsdM: number;
+}
+
+export interface EscalationMatrixTier {
+  tier: 'Warning' | 'Hard Breach' | 'Repeated Breach' | 'Material Loss';
+  triggerThreshold: string;
+  accountableOwner: string;
+  responseSla: string;
+  mandatoryAction: string;
+  boardNotificationRequired: boolean;
+}
+
+export interface OperatingCadenceTask {
+  id: string;
+  frequency: 'Intraday' | 'Daily' | 'Weekly' | 'Monthly' | 'Quarterly' | 'Annually';
+  activities: string;
+  ownerRole: UserRole;
+  lastExecutedAt: string;
+  status: 'Completed' | 'Due' | 'Overdue';
+}
+
+export interface CarryRollDecomposition {
+  yieldToWorstPct: number;
+  couponIncomePct: number;
+  rollDownBps: number;
+  financingCarryBps: number;
+  expectedCreditLossBps: number;
+  expectedTotalReturnPct: number;
+}
+
+export interface MultiMethodVarResult {
+  confidenceLevelPct: number;
+  holdingPeriodDays: number;
+  parametricVarPct: number;
+  historicalVarPct: number;
+  monteCarloVarPct: number;
+  expectedShortfallPct: number;
+  carryRoll: CarryRollDecomposition;
+}
+
+export interface TradeSizeFeasibility {
+  orderParUsdM: number;
+  pctOfDailyVolume: number;
+  pctOfIssueSize: number;
+  estDaysToLiquidate: number;
+  dealerDepthOk: boolean;
+  verdict: 'Executable T+0' | 'Slice Across 2-3 Days' | 'Illiquid / High Impact';
+}
+
+export interface DqRuleCheck {
+  ruleName:
+    | 'Completeness'
+    | 'Format'
+    | 'Range'
+    | 'Duplicate'
+    | 'Stale-Price'
+    | 'Outlier'
+    | 'Cross-Field'
+    | 'Reconciliation';
+  recordsEvaluated: number;
+  failuresOpen: number;
+  passRatePct: number;
+  status: 'Pass' | 'Warning' | 'Fail';
+}
+
+export interface MarketingReviewItem {
+  id: string;
+  assetType: 'Factsheet' | 'Presentation' | 'Performance Claim' | 'AI-Generated Commentary' | 'Client Communication';
+  title: string;
+  owner: string;
+  submittedAt: string;
+  disclosureChecked: boolean;
+  complianceStatus: 'Pending Compliance Review' | 'Approved' | 'Revision Requested';
+  reviewerNote?: string;
+}
+
+export interface ConductWhistleblowingReport {
+  id: string;
+  category: 'Conduct Breach' | 'Whistleblowing / Confidential' | 'Allocation Anomaly' | 'Marketing Claim';
+  summary: string;
+  submittedAt: string;
+  confidentialityLevel: 'Anonymous / Restricted Access' | 'Confidential Protected';
+  investigator: string;
+  status: 'Open Investigation' | 'Escalated' | 'Closed';
+  resolutionNote?: string;
+}
+
 
 
 

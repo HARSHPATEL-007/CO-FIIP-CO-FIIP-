@@ -3,13 +3,18 @@ import assert from 'node:assert/strict';
 import {
   calculateCashFlowForecast,
   calculateCreditExposureSummary,
+  calculateDerivativesHedgeOverlay,
+  calculateDqRuleMatrixSummary,
   calculateLdiFundedStatusSensitivity,
   calculateLiquidityStress,
+  calculateMultiMethodVarAndCarry,
   calculatePlatformKpis,
   calculatePortfolioMetrics,
   calculatePortfolioRiskFactors,
   calculateSecurityLiquidityFactors,
   calculateSecurityStressContributions,
+  evaluateProductSuitability,
+  evaluateTradeSizeFeasibility,
   generateCreditAlerts,
   runMultiAccountOptimization,
   runStressScenario,
@@ -20,12 +25,15 @@ import {
   SEED_AI_PROMPT_LOGS,
   SEED_CLIENT_COMPLAINTS,
   SEED_CLIENT_REPORTS,
+  SEED_DATA_ISSUES,
   SEED_DATA_SOURCES,
+  SEED_DERIVATIVE_OVERLAYS,
   SEED_ISSUERS,
   SEED_MANDATES,
   SEED_ORDERS,
   SEED_PORTFOLIOS,
   SEED_POSITIONS,
+  SEED_PRODUCT_SHELF,
   SEED_RISK_EXCEPTIONS,
   SEED_SECURITIES,
   SEED_STRESS_SCENARIOS,
@@ -205,4 +213,72 @@ test('calculatePlatformKpis aggregates live metrics across risk, data, AI, and r
   assert.ok(kpis.avgDataQualityPct > 99);
   assert.equal(kpis.stressCompletionPct, 100);
 });
+
+test('evaluateProductSuitability matches shelf products by segment, horizon, liquidity, and tax profile (CL-04)', () => {
+  const retailResults = evaluateProductSuitability(
+    {
+      clientSegment: 'Retail',
+      riskTolerance: 'Conservative',
+      horizonYears: 4,
+      liquidityNeed: 'High (T+1)',
+      incomeNeed: 'Balanced Income',
+      taxExemptPreferred: true,
+      maxConcentrationCapPct: 5,
+      regulatoryJurisdiction: 'United States',
+    },
+    SEED_PRODUCT_SHELF
+  );
+  assert.equal(retailResults.length, 8);
+  const muni = retailResults.find((r) => r.category === 'Municipals')!;
+  const model = retailResults.find((r) => r.category === 'Model Portfolios')!;
+  const ldi = retailResults.find((r) => r.category === 'LDI')!;
+  assert.ok(model.verdict === 'Suitable' && model.fitScore >= 78);
+  assert.ok(muni.fitScore > ldi.fitScore);
+  assert.equal(ldi.verdict, 'Unsuitable');
+});
+
+test('calculateDerivativesHedgeOverlay computes net duration, DV01, repo notional, and collateral', () => {
+  const baseMetrics = calculatePortfolioMetrics(corePortfolio, SEED_POSITIONS, SEED_SECURITIES);
+  const summary = calculateDerivativesHedgeOverlay(baseMetrics, corePortfolio.id, SEED_DERIVATIVE_OVERLAYS);
+  assert.equal(summary.baseDurationYears, baseMetrics.effectiveDuration);
+  assert.ok(Math.abs(summary.hedgeDurationDeltaYears - 0.04) < 0.02);
+  assert.equal(summary.grossRepoNotionalUsdM, 12);
+  assert.ok(summary.totalPostedCollateralUsdM > 14);
+});
+
+test('calculateMultiMethodVarAndCarry computes Parametric, Historical & Monte Carlo VaR plus Carry/Roll', () => {
+  const metrics = calculatePortfolioMetrics(corePortfolio, SEED_POSITIONS, SEED_SECURITIES);
+  const res = calculateMultiMethodVarAndCarry(corePortfolio, metrics, SEED_POSITIONS, SEED_SECURITIES);
+  assert.equal(res.confidenceLevelPct, 99);
+  assert.equal(res.holdingPeriodDays, 10);
+  assert.equal(res.parametricVarPct, metrics.var99_10dPct);
+  assert.ok(res.historicalVarPct >= res.parametricVarPct);
+  assert.ok(res.expectedShortfallPct >= res.monteCarloVarPct);
+  assert.ok(res.carryRoll.yieldToWorstPct > 3.5);
+  assert.ok(res.carryRoll.rollDownBps > 0);
+  assert.ok(res.carryRoll.expectedTotalReturnPct > res.carryRoll.yieldToWorstPct);
+});
+
+test('evaluateTradeSizeFeasibility differentiates liquid UST vs restricted illiquid credit', () => {
+  const ust10 = SEED_SECURITIES.find((s) => s.id === 'sec-03')!;
+  const restricted = SEED_SECURITIES.find((s) => s.id === 'sec-16')!;
+  const ustFeas = evaluateTradeSizeFeasibility(10, ust10);
+  const illiqFeas = evaluateTradeSizeFeasibility(8, restricted);
+  assert.equal(ustFeas.verdict, 'Executable T+0');
+  assert.equal(ustFeas.dealerDepthOk, true);
+  assert.equal(illiqFeas.verdict, 'Illiquid / High Impact');
+  assert.equal(illiqFeas.dealerDepthOk, false);
+});
+
+test('calculateDqRuleMatrixSummary evaluates all 8 DQ validation rules and reflects remediation', () => {
+  const initialMatrix = calculateDqRuleMatrixSummary(SEED_DATA_SOURCES, SEED_DATA_ISSUES);
+  assert.equal(initialMatrix.length, 8);
+  const staleInitial = initialMatrix.find((r) => r.ruleName === 'Stale-Price')!;
+  assert.ok(staleInitial.failuresOpen >= 1);
+
+  const remediatedIssues = SEED_DATA_ISSUES.map((i) => ({ ...i, status: 'Remediated' as const }));
+  const cleanMatrix = calculateDqRuleMatrixSummary(SEED_DATA_SOURCES, remediatedIssues);
+  assert.ok(cleanMatrix.every((r) => r.status === 'Pass' && r.failuresOpen === 0));
+});
+
 

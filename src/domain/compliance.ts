@@ -284,7 +284,9 @@ export type GovernanceAction =
   | 'RESPOND_CLIENT_INQUIRY'
   | 'MANAGE_COMPLIANCE_SURVEILLANCE'
   | 'MANAGE_OPERATIONAL_RISK'
-  | 'LOG_CREDIT_EVENT';
+  | 'LOG_CREDIT_EVENT'
+  | 'MANAGE_CLIENT_GOVERNANCE'
+  | 'REVIEW_MARKETING_AND_CONDUCT';
 
 export interface PermissionCheck {
   allowed: boolean;
@@ -434,6 +436,23 @@ export function canPerformAction(
         return { allowed: true };
       }
       return { allowed: false, reason: `${role} cannot log formal issuer rating actions or credit events.` };
+
+    case 'MANAGE_CLIENT_GOVERNANCE':
+      if (
+        role === UserRole.ClientService ||
+        role === UserRole.PortfolioManager ||
+        role === UserRole.ComplianceOfficer ||
+        role === UserRole.Executive
+      ) {
+        return { allowed: true };
+      }
+      return { allowed: false, reason: `${role} cannot adopt or administer Client Advisory Council resolutions.` };
+
+    case 'REVIEW_MARKETING_AND_CONDUCT':
+      if (role === UserRole.ComplianceOfficer || role === UserRole.Executive) {
+        return { allowed: true };
+      }
+      return { allowed: false, reason: `Only Compliance Officer or Executive may approve marketing materials or close conduct reports.` };
   }
 }
 

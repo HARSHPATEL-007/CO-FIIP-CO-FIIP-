@@ -6,11 +6,14 @@ import {
   BcpDrillRecord,
   CashFlowInputs,
   ClientComplaintRecord,
+  ClientCouncilResolution,
   ClientMandateRequest,
   ClientRecord,
   ClientReport,
   ClientServiceInquiry,
   ComplianceSurveillanceCase,
+  ConductWhistleblowingReport,
+  ConflictsRegisterEntry,
   CorporateActionEvent,
   CounterpartyExposure,
   CustomerWorkspaceId,
@@ -19,6 +22,7 @@ import {
   DataResidencyPolicy,
   DataSnapshotRecord,
   DataSourceHealth,
+  DerivativeOverlayPosition,
   GlobalAuditEvent,
   GovernedAIModel,
   InsiderListEntry,
@@ -26,6 +30,8 @@ import {
   Issuer,
   Mandate,
   MandateRules,
+  MarketingReviewItem,
+  OperatingCadenceTask,
   OperationalIncident,
   OptimizationProposal,
   OptimizationRunRecord,
@@ -49,7 +55,10 @@ import {
   SEED_BCP_DRILLS,
   SEED_CLIENTS,
   SEED_CLIENT_COMPLAINTS,
+  SEED_CLIENT_COUNCIL_RESOLUTIONS,
   SEED_CLIENT_REPORTS,
+  SEED_CONDUCT_REPORTS,
+  SEED_CONFLICTS_REGISTER,
   SEED_CORPORATE_ACTIONS,
   SEED_COUNTERPARTIES,
   SEED_CYBER_EVENTS,
@@ -58,20 +67,28 @@ import {
   SEED_DATA_SOURCES,
   SEED_DEALER_AXES,
   SEED_DECISION_RECORDS,
+  SEED_DERIVATIVE_OVERLAYS,
+  SEED_ESCALATION_MATRIX,
+  SEED_FEE_GOVERNANCE,
   SEED_INSIDER_LIST,
   SEED_ISSUERS,
   SEED_MACRO_INDICATORS,
   SEED_MANDATES,
+  SEED_MARKETING_REVIEWS,
+  SEED_OPERATING_CADENCE,
   SEED_OPERATIONAL_INCIDENTS,
   SEED_ORDERS,
   SEED_PORTFOLIOS,
   SEED_POSITIONS,
+  SEED_PRIMARY_ISSUANCE,
+  SEED_PRODUCT_SHELF,
   SEED_REGULATORY_OBLIGATIONS,
   SEED_RESEARCH_NOTES,
   SEED_RESIDENCY_POLICY,
   SEED_RISK_APPETITE_REVIEWS,
   SEED_RISK_EXCEPTIONS,
   SEED_RISK_LIMITS,
+  SEED_SECTOR_RESEARCH,
   SEED_SECURITIES,
   SEED_STRESS_SCENARIOS,
   SEED_SURVEILLANCE_CASES,
@@ -204,6 +221,16 @@ export default function App() {
   const [regObligations, setRegObligations] = useState<RegulatoryObligation[]>(SEED_REGULATORY_OBLIGATIONS);
   const [complaints, setComplaints] = useState<ClientComplaintRecord[]>(SEED_CLIENT_COMPLAINTS);
   const [aiPromptLogs, setAiPromptLogs] = useState<AIPromptAuditLog[]>(SEED_AI_PROMPT_LOGS);
+  const [councilResolutions, setCouncilResolutions] = useState<ClientCouncilResolution[]>(
+    SEED_CLIENT_COUNCIL_RESOLUTIONS
+  );
+  const [conflictsRegister] = useState<ConflictsRegisterEntry[]>(SEED_CONFLICTS_REGISTER);
+  const [derivativeOverlays, setDerivativeOverlays] = useState<DerivativeOverlayPosition[]>(
+    SEED_DERIVATIVE_OVERLAYS
+  );
+  const [operatingCadence, setOperatingCadence] = useState<OperatingCadenceTask[]>(SEED_OPERATING_CADENCE);
+  const [marketingReviews, setMarketingReviews] = useState<MarketingReviewItem[]>(SEED_MARKETING_REVIEWS);
+  const [conductReports, setConductReports] = useState<ConductWhistleblowingReport[]>(SEED_CONDUCT_REPORTS);
 
   const activePortfolio = portfolios.find((p) => p.id === activePortfolioId) ?? portfolios[0];
   const activeMandate = mandates.find((m) => m.id === activePortfolio.mandateId) ?? mandates[0];
@@ -1571,6 +1598,151 @@ export default function App() {
     appendAudit('Reporting', `Resolved Client Inquiry ${inquiryId}`, inquiryId, responseNote);
   };
 
+  // Blueprint feature handlers: Client Council, Derivative Overlays, Operating Cadence, Marketing & Conduct
+  const handleVoteCouncilResolution = (resolutionId: string, vote: 'for' | 'against') => {
+    setCouncilResolutions((prev) =>
+      prev.map((res) =>
+        res.id === resolutionId
+          ? {
+              ...res,
+              votesFor: vote === 'for' ? res.votesFor + 1 : res.votesFor,
+              votesAgainst: vote === 'against' ? res.votesAgainst + 1 : res.votesAgainst,
+            }
+          : res
+      )
+    );
+    appendAudit(
+      'Mandate',
+      `Cast Client Council Vote (${vote.toUpperCase()})`,
+      resolutionId,
+      `Member investor vote recorded by ${activeRole}.`
+    );
+  };
+
+  const handleAdoptCouncilResolution = (resolutionId: string) => {
+    setCouncilResolutions((prev) =>
+      prev.map((res) => (res.id === resolutionId ? { ...res, status: 'Adopted' } : res))
+    );
+    appendAudit(
+      'Mandate',
+      `Adopted Client Council Resolution ${resolutionId}`,
+      resolutionId,
+      'Entered into client-owned governance charter.'
+    );
+  };
+
+  const handleCreateCouncilResolution = (payload: {
+    title: string;
+    category: ClientCouncilResolution['category'];
+    targetScope: string;
+    summary: string;
+  }) => {
+    const nextId = `CCR-2026-${String(councilResolutions.length + 4).padStart(2, '0')}`;
+    setCouncilResolutions((prev) => [
+      {
+        id: nextId,
+        title: payload.title,
+        category: payload.category,
+        proposedBy: `${activeClient.name} (${activeRole})`,
+        targetScope: payload.targetScope,
+        status: 'Open Vote',
+        votesFor: 1,
+        votesAgainst: 0,
+        summary: payload.summary,
+      },
+      ...prev,
+    ]);
+    appendAudit('Mandate', `Proposed Client Council Resolution ${nextId}`, payload.title, payload.summary);
+  };
+
+  const handleToggleDerivativeOverlay = (overlayId: string) => {
+    const target = derivativeOverlays.find((d) => d.id === overlayId);
+    setDerivativeOverlays((prev) =>
+      prev.map((d) => (d.id === overlayId ? { ...d, active: !d.active } : d))
+    );
+    if (target) {
+      appendAudit(
+        'Portfolio',
+        `${target.active ? 'Deactivated' : 'Activated'} Hedge / Repo Overlay ${overlayId}`,
+        target.instrument,
+        `${target.direction} · ${target.notionalUsdM.toFixed(1)}M (${target.durationContributionYears >= 0 ? '+' : ''}${target.durationContributionYears.toFixed(2)}y dur)`
+      );
+    }
+  };
+
+  const handleExecuteOperatingCadenceTask = (taskId: string) => {
+    const ts = nowUtc();
+    setOperatingCadence((prev) =>
+      prev.map((task) =>
+        task.id === taskId ? { ...task, status: 'Completed', lastExecutedAt: ts } : task
+      )
+    );
+    const target = operatingCadence.find((t) => t.id === taskId);
+    appendAudit(
+      'Risk & ERM',
+      `Attested ${target?.frequency ?? ''} Operating Cadence Control (${taskId})`,
+      taskId,
+      target?.activities ?? 'Periodic ERM & Governance Cadence Attestation'
+    );
+  };
+
+  const handleReviewMarketingItem = (
+    itemId: string,
+    status: 'Approved' | 'Revision Requested',
+    note: string
+  ) => {
+    setMarketingReviews((prev) =>
+      prev.map((m) =>
+        m.id === itemId
+          ? {
+              ...m,
+              complianceStatus: status,
+              disclosureChecked: status === 'Approved' ? true : m.disclosureChecked,
+              reviewerNote: note,
+            }
+          : m
+      )
+    );
+    appendAudit('Compliance', `Marketing Review (${status}): ${itemId}`, itemId, note);
+  };
+
+  const handleSubmitConductReport = (payload: {
+    category: ConductWhistleblowingReport['category'];
+    summary: string;
+    anonymous: boolean;
+  }) => {
+    const nextId = `WB-2026-${String(conductReports.length + 1).padStart(2, '0')}`;
+    setConductReports((prev) => [
+      {
+        id: nextId,
+        category: payload.category,
+        summary: payload.summary,
+        submittedAt: nowUtc(),
+        confidentialityLevel: payload.anonymous ? 'Anonymous / Restricted Access' : 'Confidential Protected',
+        investigator: 'E. Chen (Compliance Officer)',
+        status: 'Open Investigation',
+      },
+      ...prev,
+    ]);
+    appendAudit(
+      'Compliance',
+      `Logged Conduct / Whistleblowing Case ${nextId}`,
+      payload.category,
+      payload.anonymous ? 'Anonymous confidential intake routed directly to Compliance.' : payload.summary
+    );
+  };
+
+  const handleUpdateConductReport = (
+    reportId: string,
+    status: ConductWhistleblowingReport['status'],
+    note: string
+  ) => {
+    setConductReports((prev) =>
+      prev.map((c) => (c.id === reportId ? { ...c, status, resolutionNote: note } : c))
+    );
+    appendAudit('Compliance', `Conduct Investigation ${status}: ${reportId}`, reportId, note);
+  };
+
   const portfolioNavs = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of portfolios) {
@@ -1679,6 +1851,9 @@ export default function App() {
               exceptions={exceptions}
               platformKpis={platformKpis}
               riskAppetiteReviews={riskAppetiteReviews}
+              escalationMatrix={SEED_ESCALATION_MATRIX}
+              operatingCadence={operatingCadence}
+              onExecuteCadenceTask={handleExecuteOperatingCadenceTask}
               onRecordRiskAppetiteReview={handleRecordRiskAppetiteReview}
               onApproveException={handleApproveException}
               onRemediateException={handleRemediateException}
@@ -1696,6 +1871,13 @@ export default function App() {
               issuers={issuers}
               activeMandateId={activeMandate.id}
               mandateRequests={mandateRequests}
+              productShelf={SEED_PRODUCT_SHELF}
+              councilResolutions={councilResolutions}
+              conflictsRegister={conflictsRegister}
+              feeGovernance={SEED_FEE_GOVERNANCE}
+              onVoteCouncilResolution={handleVoteCouncilResolution}
+              onAdoptCouncilResolution={handleAdoptCouncilResolution}
+              onCreateCouncilResolution={handleCreateCouncilResolution}
               onSaveMandateVersion={handleSaveMandateVersion}
               onUpdateClientPreferences={handleUpdateClientPreferences}
               onUpdateMandateSleeves={handleUpdateMandateSleeves}
@@ -1712,6 +1894,8 @@ export default function App() {
               researchNotes={researchNotes}
               aiBriefs={aiBriefs}
               macroIndicators={SEED_MACRO_INDICATORS}
+              sectorResearch={SEED_SECTOR_RESEARCH}
+              primaryIssuance={SEED_PRIMARY_ISSUANCE}
               onAddResearchNote={handleAddResearchNote}
               onAddAIBrief={handleAddAIBrief}
               onReviewAIBrief={handleReviewAIBrief}
@@ -1732,6 +1916,8 @@ export default function App() {
               optimizationRuns={optimizationRuns}
               decisionRecords={decisionRecords}
               cashFlowInputs={cashFlowInputs}
+              derivativeOverlays={derivativeOverlays}
+              onToggleDerivativeOverlay={handleToggleDerivativeOverlay}
               onChangeCashFlowInputs={setCashFlowInputs}
               onPromoteOrder={handlePromoteOrder}
               onRunOptimization={handleRunOptimization}
@@ -1799,6 +1985,12 @@ export default function App() {
               residencyPolicy={residencyPolicy}
               exceptions={exceptions}
               tradeBreaks={tradeBreaks}
+              conflictsRegister={conflictsRegister}
+              marketingReviews={marketingReviews}
+              conductReports={conductReports}
+              onReviewMarketingItem={handleReviewMarketingItem}
+              onSubmitConductReport={handleSubmitConductReport}
+              onUpdateConductReport={handleUpdateConductReport}
               onUpdateReportNarrative={handleUpdateReportNarrative}
               onApproveAndDistributeReport={handleApproveAndDistributeReport}
               onGenerateCustomReport={handleGenerateCustomReport}

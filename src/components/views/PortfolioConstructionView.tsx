@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   CashFlowInputs,
+  DerivativeOverlayPosition,
   InvestmentDecisionRecord,
   Mandate,
   OptimizationProposal,
@@ -16,6 +17,7 @@ import {
 } from '../../domain/types';
 import {
   calculateCashFlowForecast,
+  calculateDerivativesHedgeOverlay,
   calculateLdiFundedStatusSensitivity,
   calculatePositionMarketValue,
   simulateWhatIfTrade,
@@ -35,6 +37,8 @@ export function PortfolioConstructionView({
   optimizationRuns = [],
   decisionRecords = [],
   cashFlowInputs = { clientFlowUsdM: 0, marginCallUsdM: 0 },
+  derivativeOverlays = [],
+  onToggleDerivativeOverlay,
   onChangeCashFlowInputs,
   onPromoteOrder,
   onRunOptimization,
@@ -50,6 +54,8 @@ export function PortfolioConstructionView({
   optimizationRuns?: OptimizationRunRecord[];
   decisionRecords?: InvestmentDecisionRecord[];
   cashFlowInputs?: CashFlowInputs;
+  derivativeOverlays?: DerivativeOverlayPosition[];
+  onToggleDerivativeOverlay?: (overlayId: string) => void;
   onChangeCashFlowInputs?: (next: CashFlowInputs) => void;
   onPromoteOrder: (
     intent: TradeIntent,
@@ -119,6 +125,16 @@ export function PortfolioConstructionView({
   const ldiSensitivity = useMemo(
     () => calculateLdiFundedStatusSensitivity(metrics, mandate, Number(liabilityPvInput) || undefined),
     [metrics, mandate, liabilityPvInput]
+  );
+
+  const portOverlays = useMemo(
+    () => derivativeOverlays.filter((d) => d.portfolioId === portfolio.id),
+    [derivativeOverlays, portfolio.id]
+  );
+
+  const collateralSummary = useMemo(
+    () => calculateDerivativesHedgeOverlay(metrics, portfolio.id, derivativeOverlays),
+    [metrics, portfolio.id, derivativeOverlays]
   );
 
   const sleeveDriftRows = useMemo(() => {
@@ -647,6 +663,98 @@ export function PortfolioConstructionView({
           </Panel>
         </div>
       </div>
+      )}
+
+      {/* Derivatives, Rate Hedges, Repo & Collateral Management (PC-05 / PC-06) */}
+      {portOverlays.length > 0 && (
+        <Panel
+          title="Derivatives, Rate Hedges, Repo &amp; Collateral Management (PC-05 / PC-06)"
+          subtitle="Cleared Treasury futures, OTC interest rate swaps, rate collars, and tri-party repo collateral overlay"
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-md text-xs">
+              <div>
+                <div className="text-slate-500">Cash Bond Duration</div>
+                <div className="font-mono font-semibold text-slate-900 tabular-nums mt-0.5">
+                  {collateralSummary.baseDurationYears.toFixed(2)} yrs
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">Active Hedge Overlay Delta</div>
+                <div className="font-mono font-semibold text-blue-700 tabular-nums mt-0.5">
+                  {collateralSummary.hedgeDurationDeltaYears >= 0 ? '+' : ''}
+                  {collateralSummary.hedgeDurationDeltaYears.toFixed(2)} yrs ({collateralSummary.netDv01DeltaUsdK >= 0 ? '+' : ''}
+                  ${collateralSummary.netDv01DeltaUsdK}K DV01)
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">Net Hedged Duration</div>
+                <div className="font-mono font-semibold text-emerald-700 tabular-nums mt-0.5">
+                  {collateralSummary.netEffectiveDurationYears.toFixed(2)} yrs
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">Repo Financing &amp; Posted Collateral</div>
+                <div className="font-mono font-semibold text-slate-900 tabular-nums mt-0.5">
+                  ${collateralSummary.grossRepoNotionalUsdM.toFixed(1)}M Repo · ${collateralSummary.totalPostedCollateralUsdM.toFixed(2)}M Collat.
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                    <th className="py-2 pr-3">Instrument · Type</th>
+                    <th className="py-2 pr-3">Direction · Clearing / Counterparty</th>
+                    <th className="py-2 pr-3 text-right">Notional ($M)</th>
+                    <th className="py-2 pr-3 text-right">Dur / DV01 Impact</th>
+                    <th className="py-2 pr-3 text-right">Collateral / Rate</th>
+                    <th className="py-2 text-right">Overlay Toggle</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {portOverlays.map((ov) => (
+                    <tr key={ov.id} className="hover:bg-slate-50">
+                      <td className="py-2.5 pr-3">
+                        <div className="font-medium text-slate-900">{ov.instrument}</div>
+                        <div className="text-[11px] text-slate-500">{ov.instrumentType} · {ov.id}</div>
+                      </td>
+                      <td className="py-2.5 pr-3 text-slate-700">
+                        <div>{ov.direction}</div>
+                        <div className="text-[11px] text-slate-500">{ov.counterparty}</div>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
+                        ${ov.notionalUsdM.toFixed(1)}M
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
+                        {ov.durationContributionYears >= 0 ? '+' : ''}
+                        {ov.durationContributionYears.toFixed(2)}y ({ov.dv01UsdK >= 0 ? '+' : ''}${ov.dv01UsdK}K)
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-slate-600">
+                        ${ov.postedCollateralUsdM.toFixed(2)}M · {ov.financingRatePct.toFixed(2)}%
+                      </td>
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={!promotePerm.allowed}
+                          onClick={() => onToggleDerivativeOverlay?.(ov.id)}
+                          className={`px-2.5 py-1 text-xs font-medium rounded border whitespace-nowrap ${
+                            ov.active
+                              ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                              : 'text-slate-700 bg-white border-slate-300 hover:bg-slate-50'
+                          } disabled:opacity-50`}
+                        >
+                          {ov.active ? 'Active (Deactivate)' : 'Inactive (Activate)'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </Panel>
       )}
 
       {/* Sub-Portfolio Sleeve Drift vs Mandate Targets (PC-02) */}

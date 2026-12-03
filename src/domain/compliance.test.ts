@@ -102,3 +102,14 @@ test('evaluateLimitBreachState detects Repeated Breach when multiple exceptions 
   assert.equal(evaluateLimitBreachState(concLimit, repeatedExceptions), 'Repeated Breach');
 });
 
+test('canPerformAction enforces client governance and marketing/conduct approval segregation', () => {
+  assert.equal(canPerformAction(UserRole.ClientService, 'MANAGE_CLIENT_GOVERNANCE').allowed, true);
+  assert.equal(canPerformAction(UserRole.Trader, 'MANAGE_CLIENT_GOVERNANCE').allowed, false);
+
+  assert.equal(canPerformAction(UserRole.ComplianceOfficer, 'REVIEW_MARKETING_AND_CONDUCT').allowed, true);
+  assert.equal(canPerformAction(UserRole.Executive, 'REVIEW_MARKETING_AND_CONDUCT').allowed, true);
+  assert.equal(canPerformAction(UserRole.PortfolioManager, 'REVIEW_MARKETING_AND_CONDUCT').allowed, false);
+  assert.equal(canPerformAction(UserRole.ClientService, 'REVIEW_MARKETING_AND_CONDUCT').allowed, false);
+});
+
+

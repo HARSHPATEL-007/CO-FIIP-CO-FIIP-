@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
   ClientRecord,
+  EscalationMatrixTier,
   Mandate,
+  OperatingCadenceTask,
   PlatformKpiSummary,
   Portfolio,
   PortfolioMetrics,
@@ -23,6 +25,9 @@ export function ExecutiveErmView({
   exceptions,
   platformKpis,
   riskAppetiteReviews = [],
+  escalationMatrix = [],
+  operatingCadence = [],
+  onExecuteCadenceTask,
   onRecordRiskAppetiteReview,
   onApproveException,
   onRemediateException,
@@ -38,6 +43,9 @@ export function ExecutiveErmView({
   exceptions: RiskException[];
   platformKpis?: PlatformKpiSummary;
   riskAppetiteReviews?: RiskAppetiteReviewRecord[];
+  escalationMatrix?: EscalationMatrixTier[];
+  operatingCadence?: OperatingCadenceTask[];
+  onExecuteCadenceTask?: (taskId: string) => void;
   onRecordRiskAppetiteReview?: (outcome: RiskAppetiteReviewRecord['outcome'], notes: string) => void;
   onApproveException: (exceptionId: string, rationale: string, controls: string, expiryDate: string) => void;
   onRemediateException: (exceptionId: string) => void;
@@ -615,7 +623,109 @@ export function ExecutiveErmView({
           </div>
         </div>
       </Panel>
+
+      {/* ERM Escalation Matrix & 6-Tier Operating Cadence */}
+      {(escalationMatrix.length > 0 || operatingCadence.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          {escalationMatrix.length > 0 && (
+            <Panel
+              title="ERM Escalation Matrix &amp; Board Thresholds"
+              subtitle="Defined accountabilities across Warning, Hard Breach, Repeated Breach, and Material Loss"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                      <th className="py-2 pr-3">Tier</th>
+                      <th className="py-2 pr-3">Trigger &amp; Mandatory Action</th>
+                      <th className="py-2 pr-3">Owner · SLA</th>
+                      <th className="py-2 text-right">Board</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {escalationMatrix.map((row) => (
+                      <tr key={row.tier}>
+                        <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                          <StatusIndicator
+                            level={row.tier === 'Warning' ? 'warning' : 'breach'}
+                            label={row.tier}
+                          />
+                        </td>
+                        <td className="py-2.5 pr-3 align-top">
+                          <div className="font-medium text-slate-900">{row.triggerThreshold}</div>
+                          <div className="text-slate-600 mt-0.5">{row.mandatoryAction}</div>
+                        </td>
+                        <td className="py-2.5 pr-3 align-top text-slate-600 whitespace-nowrap">
+                          <div className="font-medium text-slate-800">{row.accountableOwner}</div>
+                          <div className="font-mono text-[11px]">{row.responseSla}</div>
+                        </td>
+                        <td className="py-2.5 align-top text-right font-mono text-[11px] whitespace-nowrap">
+                          {row.boardNotificationRequired ? (
+                            <span className="text-red-700 font-semibold">Required</span>
+                          ) : (
+                            <span className="text-slate-500">Committee Log</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+
+          {operatingCadence.length > 0 && (
+            <Panel
+              title="Enterprise Risk &amp; Governance Operating Cadence"
+              subtitle="Intraday through Annual control cycles with explicit owner attestation"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                      <th className="py-2 pr-3">Frequency</th>
+                      <th className="py-2 pr-3">Control Activities</th>
+                      <th className="py-2 pr-3">Status · Last Run</th>
+                      <th className="py-2 text-right">Attest</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {operatingCadence.map((task) => (
+                      <tr key={task.id}>
+                        <td className="py-2.5 pr-3 align-top font-semibold text-slate-900 whitespace-nowrap">
+                          <div>{task.frequency}</div>
+                          <div className="text-[11px] font-normal text-slate-500">{task.ownerRole}</div>
+                        </td>
+                        <td className="py-2.5 pr-3 align-top text-slate-700">{task.activities}</td>
+                        <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                          <StatusIndicator
+                            level={task.status === 'Completed' ? 'nominal' : task.status === 'Due' ? 'warning' : 'breach'}
+                            label={task.status}
+                          />
+                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">{task.lastExecutedAt}</div>
+                        </td>
+                        <td className="py-2.5 align-top text-right whitespace-nowrap">
+                          {onExecuteCadenceTask && (
+                            <button
+                              type="button"
+                              onClick={() => onExecuteCadenceTask(task.id)}
+                              className="px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded"
+                            >
+                              Attest Cycle
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+        </div>
+      )}
     </div>
   );
 }
+
 

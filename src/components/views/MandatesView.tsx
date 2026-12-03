@@ -1,15 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ClientCouncilResolution,
   ClientMandateRequest,
   ClientRecord,
+  ConflictsRegisterEntry,
   CreditRating,
+  FeeGovernanceBreakdown,
   Issuer,
   Mandate,
   MandateRules,
+  ProductShelfItem,
   Security,
   SubPortfolioSleeve,
+  SuitabilityProfileInput,
   UserRole,
 } from '../../domain/types';
+import { evaluateProductSuitability } from '../../domain/analytics';
 import { canPerformAction, validateMandateRules } from '../../domain/compliance';
 import { Panel, PermissionNotice, StatusIndicator } from '../ui/DataPrimitives';
 
@@ -23,6 +29,13 @@ export function MandatesView({
   issuers = [],
   activeMandateId,
   mandateRequests = [],
+  productShelf = [],
+  councilResolutions = [],
+  conflictsRegister = [],
+  feeGovernance = [],
+  onVoteCouncilResolution,
+  onAdoptCouncilResolution,
+  onCreateCouncilResolution,
   onSaveMandateVersion,
   onUpdateClientPreferences,
   onUpdateMandateSleeves,
@@ -36,6 +49,18 @@ export function MandatesView({
   issuers?: Issuer[];
   activeMandateId: string;
   mandateRequests?: ClientMandateRequest[];
+  productShelf?: ProductShelfItem[];
+  councilResolutions?: ClientCouncilResolution[];
+  conflictsRegister?: ConflictsRegisterEntry[];
+  feeGovernance?: FeeGovernanceBreakdown[];
+  onVoteCouncilResolution?: (resolutionId: string, vote: 'for' | 'against') => void;
+  onAdoptCouncilResolution?: (resolutionId: string) => void;
+  onCreateCouncilResolution?: (payload: {
+    title: string;
+    category: ClientCouncilResolution['category'];
+    targetScope: string;
+    summary: string;
+  }) => void;
   onSaveMandateVersion: (mandateId: string, nextRules: MandateRules, changeSummary: string) => void;
   onUpdateClientPreferences?: (clientId: string, reportingPreferences: string) => void;
   onUpdateMandateSleeves?: (mandateId: string, sleeves: SubPortfolioSleeve[]) => void;
@@ -88,6 +113,25 @@ export function MandatesView({
   const [newReportingPrefs, setNewReportingPrefs] = useState('Quarterly GIPS Attribution + Custody Snapshot');
   const [newCashUsdM, setNewCashUsdM] = useState('25');
 
+  // CL-04 Suitability Profiler state
+  const [suitProfile, setSuitProfile] = useState<SuitabilityProfileInput>(() => ({
+    clientSegment: client.type,
+    riskTolerance: client.riskTolerance,
+    horizonYears: client.horizonYears,
+    liquidityNeed: client.liquidityNeed,
+    incomeNeed: client.type === 'Pension Fund' ? 'Liability Match' : 'Capital Preservation',
+    taxExemptPreferred: false,
+    maxConcentrationCapPct: 10,
+    regulatoryJurisdiction: client.jurisdiction,
+  }));
+
+  // Client Advisory Council Resolution intake
+  const [showResForm, setShowResForm] = useState(false);
+  const [resTitle, setResTitle] = useState('');
+  const [resCategory, setResCategory] = useState<ClientCouncilResolution['category']>('Fee Policy');
+  const [resScope, setResScope] = useState('All Institutional & Retail Accounts');
+  const [resSummary, setResSummary] = useState('');
+
   useEffect(() => {
     setDraftRules(mandate.rules);
     setDraftSleeves(mandate.sleeves ?? []);
@@ -95,10 +139,21 @@ export function MandatesView({
     setEditingPrefs(false);
     setChangeSummary('');
     setSaveSuccess(null);
+    setSuitProfile((prev) => ({
+      ...prev,
+      clientSegment: client.type,
+      riskTolerance: client.riskTolerance,
+      horizonYears: client.horizonYears,
+      liquidityNeed: client.liquidityNeed,
+      regulatoryJurisdiction: client.jurisdiction,
+    }));
   }, [mandate, client]);
 
   const validationErrors = validateMandateRules(draftRules);
   const perm = canPerformAction(activeRole, 'EDIT_MANDATE');
+  const councilPerm = canPerformAction(activeRole, 'MANAGE_CLIENT_GOVERNANCE');
+  const suitabilityResults = evaluateProductSuitability(suitProfile, productShelf);
+  const activeFeeBreakdown = feeGovernance.find((f) => f.clientId === client.id) ?? feeGovernance[0];
 
   const updateNumeric = (key: keyof MandateRules, val: string) => {
     const parsed = Number(val);
@@ -203,6 +258,9 @@ export function MandatesView({
                 <option value="Endowment">Endowment</option>
                 <option value="Pension Fund">Pension Fund</option>
                 <option value="Insurance General Account">Insurance General Account</option>
+                <option value="Adviser">Adviser</option>
+                <option value="Family Office">Family Office</option>
+                <option value="Retail">Retail</option>
               </select>
             </div>
             <div>
@@ -1025,6 +1083,341 @@ export function MandatesView({
                   )}
                 </div>
               ))}
+          </div>
+        </Panel>
+      )}
+
+      {/* Fixed-Income Product Shelf & Client Suitability Engine (CL-04) */}
+      {productShelf.length > 0 && (
+        <Panel
+          title="Fixed-Income Product Shelf &amp; Client Suitability Engine (CL-04)"
+          subtitle="Matches client segment, risk tolerance, time horizon, liquidity need, tax status, and concentration caps across 8 fixed-income solutions"
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-md text-xs">
+              <div>
+                <label htmlFor="suit-seg" className="block font-medium text-slate-700 mb-1">Segment</label>
+                <select
+                  id="suit-seg"
+                  value={suitProfile.clientSegment}
+                  onChange={(e) => setSuitProfile((p) => ({ ...p, clientSegment: e.target.value as ClientRecord['type'] }))}
+                  className="w-full px-2 py-1 border border-slate-300 rounded bg-white"
+                >
+                  <option value="Sovereign Wealth">Sovereign Wealth</option>
+                  <option value="Endowment">Endowment</option>
+                  <option value="Pension Fund">Pension Fund</option>
+                  <option value="Insurance General Account">Insurance General Account</option>
+                  <option value="Adviser">Adviser</option>
+                  <option value="Family Office">Family Office</option>
+                  <option value="Retail">Retail</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="suit-risk" className="block font-medium text-slate-700 mb-1">Risk Tolerance</label>
+                <select
+                  id="suit-risk"
+                  value={suitProfile.riskTolerance}
+                  onChange={(e) => setSuitProfile((p) => ({ ...p, riskTolerance: e.target.value as ClientRecord['riskTolerance'] }))}
+                  className="w-full px-2 py-1 border border-slate-300 rounded bg-white"
+                >
+                  <option value="Conservative">Conservative</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Opportunistic">Opportunistic</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="suit-hor" className="block font-medium text-slate-700 mb-1">Horizon (Yrs)</label>
+                <input
+                  id="suit-hor"
+                  type="number"
+                  min={1}
+                  max={40}
+                  value={suitProfile.horizonYears}
+                  onChange={(e) => setSuitProfile((p) => ({ ...p, horizonYears: Math.max(1, Number(e.target.value) || 1) }))}
+                  className="w-full px-2 py-1 border border-slate-300 rounded bg-white font-mono tabular-nums"
+                />
+              </div>
+              <div>
+                <label htmlFor="suit-liq" className="block font-medium text-slate-700 mb-1">Liquidity Need</label>
+                <select
+                  id="suit-liq"
+                  value={suitProfile.liquidityNeed}
+                  onChange={(e) => setSuitProfile((p) => ({ ...p, liquidityNeed: e.target.value as ClientRecord['liquidityNeed'] }))}
+                  className="w-full px-2 py-1 border border-slate-300 rounded bg-white"
+                >
+                  <option value="High (T+1)">High (T+1)</option>
+                  <option value="Standard (T+3)">Standard (T+3)</option>
+                  <option value="Long-Term LDI">Long-Term LDI</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="suit-inc" className="block font-medium text-slate-700 mb-1">Income Objective</label>
+                <select
+                  id="suit-inc"
+                  value={suitProfile.incomeNeed}
+                  onChange={(e) => setSuitProfile((p) => ({ ...p, incomeNeed: e.target.value as SuitabilityProfileInput['incomeNeed'] }))}
+                  className="w-full px-2 py-1 border border-slate-300 rounded bg-white"
+                >
+                  <option value="Capital Preservation">Capital Preservation</option>
+                  <option value="Balanced Income">Balanced Income</option>
+                  <option value="High Income">High Income</option>
+                  <option value="Liability Match">Liability Match</option>
+                </select>
+              </div>
+              <div className="flex flex-col justify-between">
+                <label htmlFor="suit-cap" className="block font-medium text-slate-700 mb-1">Max Single Cap (%)</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="suit-cap"
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={suitProfile.maxConcentrationCapPct}
+                    onChange={(e) => setSuitProfile((p) => ({ ...p, maxConcentrationCapPct: Math.max(1, Number(e.target.value) || 5) }))}
+                    className="w-14 px-2 py-1 border border-slate-300 rounded bg-white font-mono tabular-nums"
+                  />
+                  <label className="inline-flex items-center gap-1 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={suitProfile.taxExemptPreferred}
+                      onChange={(e) => setSuitProfile((p) => ({ ...p, taxExemptPreferred: e.target.checked }))}
+                    />
+                    <span>Tax-Exempt</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                    <th className="py-2 pr-3">Product Solution · Category</th>
+                    <th className="py-2 pr-3">Eligibility &amp; Rationale</th>
+                    <th className="py-2 pr-3 text-right">Fee (bps)</th>
+                    <th className="py-2 pr-3 text-right">Fit Score</th>
+                    <th className="py-2 text-right">Suitability</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {suitabilityResults.map((res) => {
+                    const item = productShelf.find((p) => p.id === res.productId);
+                    return (
+                      <tr key={res.productId} className="hover:bg-slate-50">
+                        <td className="py-2.5 pr-3">
+                          <div className="font-semibold text-slate-900">{res.productName}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {res.category} · Target {item?.targetDurationRangeYrs[0]}–{item?.targetDurationRangeYrs[1]}y · Floor {item?.minCreditQuality}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3 text-slate-600 max-w-md">
+                          {res.reasons.slice(0, 3).join(' · ')}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
+                          {item?.expenseRatioBps ?? 15} bps
+                        </td>
+                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums font-semibold text-slate-900">
+                          {res.fitScore}/100
+                        </td>
+                        <td className="py-2.5 text-right whitespace-nowrap">
+                          <StatusIndicator
+                            level={res.verdict === 'Suitable' ? 'nominal' : res.verdict === 'Conditional Match' ? 'warning' : 'breach'}
+                            label={res.verdict}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </Panel>
+      )}
+
+      {/* Client-Owned Governance, Fee Transparency & Client Advisory Council */}
+      {(councilResolutions.length > 0 || activeFeeBreakdown) && (
+        <Panel
+          title="Client-Owned Governance, Fee Transparency &amp; Advisory Council"
+          subtitle="At-cost fiduciary fee breakdown, zero revenue-sharing verification, and member investor voting on platform resolutions"
+          action={
+            onCreateCouncilResolution && (
+              <button
+                type="button"
+                disabled={!councilPerm.allowed}
+                title={councilPerm.reason}
+                onClick={() => setShowResForm((v) => !v)}
+                className="px-3 py-1 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 rounded whitespace-nowrap"
+              >
+                {showResForm ? 'Cancel' : '+ Propose Council Resolution'}
+              </button>
+            )
+          }
+        >
+          <div className="space-y-4 text-xs">
+            {!councilPerm.allowed && <PermissionNotice message={councilPerm.reason ?? ''} />}
+
+            {activeFeeBreakdown && (
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-md">
+                <div>
+                  <div className="text-slate-500">All-In Cost ({client.name})</div>
+                  <div className="font-mono font-semibold text-slate-900 tabular-nums mt-0.5">
+                    {activeFeeBreakdown.totalAllInExpenseBps.toFixed(1)} bps p.a.
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Mgmt / Custody / Est Tx</div>
+                  <div className="font-mono text-slate-800 tabular-nums mt-0.5">
+                    {activeFeeBreakdown.managementFeeBps} + {activeFeeBreakdown.custodyAndAdminBps} + {activeFeeBreakdown.estTradingCostBps} bps
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Performance / Soft-Dollar</div>
+                  <div className="font-mono text-emerald-700 font-semibold tabular-nums mt-0.5">
+                    {activeFeeBreakdown.performanceFeeBps} bps (0% Rev Share)
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Conflicts Control Status</div>
+                  <div className="font-medium text-slate-800 mt-0.5">
+                    {conflictsRegister.length} Monitored · {conflictsRegister.filter((c) => c.status === 'Controlled').length} Controlled
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Independent Assurance</div>
+                  <div className="text-slate-700 mt-0.5">{activeFeeBreakdown.independentAssuranceSchedule}</div>
+                </div>
+              </div>
+            )}
+
+            {showResForm && onCreateCouncilResolution && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!resTitle.trim() || !resSummary.trim()) return;
+                  onCreateCouncilResolution({
+                    title: resTitle.trim(),
+                    category: resCategory,
+                    targetScope: resScope.trim() || 'All Institutional Accounts',
+                    summary: resSummary.trim(),
+                  });
+                  setResTitle('');
+                  setResSummary('');
+                  setShowResForm(false);
+                }}
+                className="p-3.5 bg-slate-50 border border-slate-200 rounded-md space-y-3"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label htmlFor="ccr-title" className="block font-medium text-slate-700 mb-1">Resolution Title</label>
+                    <input
+                      id="ccr-title"
+                      type="text"
+                      required
+                      value={resTitle}
+                      onChange={(e) => setResTitle(e.target.value)}
+                      placeholder="e.g. Expand Semi-Annual Fee Rebate Threshold"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ccr-cat" className="block font-medium text-slate-700 mb-1">Category</label>
+                    <select
+                      id="ccr-cat"
+                      value={resCategory}
+                      onChange={(e) => setResCategory(e.target.value as ClientCouncilResolution['category'])}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                    >
+                      <option value="Fee Policy">Fee Policy</option>
+                      <option value="Product Design">Product Design</option>
+                      <option value="Reporting Standards">Reporting Standards</option>
+                      <option value="Conflicts & Allocation">Conflicts &amp; Allocation</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="ccr-scope" className="block font-medium text-slate-700 mb-1">Target Scope</label>
+                    <input
+                      id="ccr-scope"
+                      type="text"
+                      value={resScope}
+                      onChange={(e) => setResScope(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="ccr-sum" className="block font-medium text-slate-700 mb-1">Governance Rationale</label>
+                  <input
+                    id="ccr-sum"
+                    type="text"
+                    required
+                    value={resSummary}
+                    onChange={(e) => setResSummary(e.target.value)}
+                    placeholder="Specify proposed client-owner charter change and fee or disclosure impact..."
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button type="submit" className="px-3.5 py-1.5 font-medium text-white bg-blue-700 hover:bg-blue-800 rounded">
+                    Submit to Client Council Ballot
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="space-y-2.5">
+              {councilResolutions.map((res) => (
+                <div key={res.id} className="p-3 border border-slate-200 rounded-md flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1 max-w-2xl">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-slate-900">{res.id}</span>
+                      <span className="font-semibold text-slate-900">{res.title}</span>
+                      <StatusIndicator
+                        level={res.status === 'Adopted' ? 'nominal' : 'pending'}
+                        label={`${res.status} · ${res.category}`}
+                      />
+                    </div>
+                    <p className="text-slate-600">{res.summary}</p>
+                    <div className="text-[11px] text-slate-500">
+                      Proposed by {res.proposedBy} · Scope: {res.targetScope} · Ballot:{' '}
+                      <span className="font-mono font-semibold text-emerald-700">{res.votesFor} For</span> /{' '}
+                      <span className="font-mono text-slate-700">{res.votesAgainst} Against</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {res.status !== 'Adopted' && onVoteCouncilResolution && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onVoteCouncilResolution(res.id, 'for')}
+                          className="px-2.5 py-1 font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded whitespace-nowrap"
+                        >
+                          Vote For ({res.votesFor})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onVoteCouncilResolution(res.id, 'against')}
+                          className="px-2.5 py-1 font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded whitespace-nowrap"
+                        >
+                          Against ({res.votesAgainst})
+                        </button>
+                      </>
+                    )}
+                    {res.status !== 'Adopted' && onAdoptCouncilResolution && (
+                      <button
+                        type="button"
+                        disabled={!councilPerm.allowed}
+                        title={councilPerm.reason}
+                        onClick={() => onAdoptCouncilResolution(res.id)}
+                        className="px-2.5 py-1 font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 rounded whitespace-nowrap"
+                      >
+                        Adopt Resolution
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </Panel>
       )}

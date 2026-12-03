@@ -14,6 +14,8 @@ import {
 import {
   calculateCreditExposureSummary,
   calculateLiquidityStress,
+  calculateMultiMethodVarAndCarry,
+  calculatePortfolioMetrics,
   calculatePortfolioRiskFactors,
   calculateSecurityLiquidityFactors,
   calculateSecurityStressContributions,
@@ -114,6 +116,16 @@ export function RiskLabView({
   const stressResult = useMemo(
     () => runStressScenario(portfolio, positions, securities, activeScenario),
     [portfolio, positions, securities, activeScenario]
+  );
+
+  const baseMetrics = useMemo(
+    () => calculatePortfolioMetrics(portfolio, positions, securities),
+    [portfolio, positions, securities]
+  );
+
+  const multiVarAndCarry = useMemo(
+    () => calculateMultiMethodVarAndCarry(portfolio, baseMetrics, positions, securities),
+    [portfolio, baseMetrics, positions, securities]
   );
 
   const securityStressRows = useMemo(
@@ -597,6 +609,58 @@ export function RiskLabView({
                   subtext={`${creditSummary.totalExpectedLossBps.toFixed(1)} bps · Stressed $${creditSummary.totalStressedCreditLossUsdM.toFixed(2)}M`}
                 />
               </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100 text-xs">
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-md space-y-2">
+                  <div className="font-semibold text-slate-900">
+                    VaR Methodology Comparison ({multiVarAndCarry.confidenceLevelPct}% · {multiVarAndCarry.holdingPeriodDays}-Day Holding)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums">
+                    <div>
+                      <div className="font-sans text-slate-500">Parametric</div>
+                      <div className="font-semibold text-slate-900">{multiVarAndCarry.parametricVarPct.toFixed(2)}%</div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-slate-500">Historical</div>
+                      <div className="font-semibold text-slate-900">{multiVarAndCarry.historicalVarPct.toFixed(2)}%</div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-slate-500">Monte Carlo</div>
+                      <div className="font-semibold text-slate-900">{multiVarAndCarry.monteCarloVarPct.toFixed(2)}%</div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-slate-500">Expected Shortfall</div>
+                      <div className="font-semibold text-red-700">{multiVarAndCarry.expectedShortfallPct.toFixed(2)}%</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-md space-y-2">
+                  <div className="font-semibold text-slate-900">
+                    Yield, Carry &amp; Roll-Down Return Decomposition
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums">
+                    <div>
+                      <div className="font-sans text-slate-500">Yield to Worst</div>
+                      <div className="font-semibold text-slate-900">{multiVarAndCarry.carryRoll.yieldToWorstPct.toFixed(2)}%</div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-slate-500">Coupon Income</div>
+                      <div className="font-semibold text-slate-900">{multiVarAndCarry.carryRoll.couponIncomePct.toFixed(2)}%</div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-slate-500">Roll-Down / Repo</div>
+                      <div className="font-semibold text-emerald-700">
+                        +{multiVarAndCarry.carryRoll.rollDownBps} / {multiVarAndCarry.carryRoll.financingCarryBps} bps
+                      </div>
+                    </div>
+                    <div>
+                      <div className="font-sans text-slate-500">Exp. Total Return</div>
+                      <div className="font-semibold text-emerald-700">{multiVarAndCarry.carryRoll.expectedTotalReturnPct.toFixed(2)}%</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>

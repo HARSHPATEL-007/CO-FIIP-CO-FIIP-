@@ -10,6 +10,7 @@ import {
   UserRole,
 } from '../../domain/types';
 import { canPerformAction, evaluateBestExecution } from '../../domain/compliance';
+import { evaluateTradeSizeFeasibility } from '../../domain/analytics';
 import { Panel, PermissionNotice, StatusIndicator } from '../ui/DataPrimitives';
 
 export function TradingView({
@@ -109,6 +110,19 @@ export function TradingView({
     () => (selectedOrder ? evaluateBestExecution(selectedOrder, counterparties) : null),
     [selectedOrder, counterparties]
   );
+
+  const ticketFeasibility = useMemo(() => {
+    const sec = securities.find((s) => s.id === ticketSecurityId);
+    if (!sec) return null;
+    return evaluateTradeSizeFeasibility(Number(ticketPar) || 1, sec);
+  }, [securities, ticketSecurityId, ticketPar]);
+
+  const selectedOrderFeasibility = useMemo(() => {
+    if (!selectedOrder) return null;
+    const sec = securities.find((s) => s.id === selectedOrder.securityId);
+    if (!sec) return null;
+    return evaluateTradeSizeFeasibility(selectedOrder.parUsdM, sec);
+  }, [selectedOrder, securities]);
 
   const handlePrefillFromAxe = (axe: DealerAxeQuote) => {
     const side: 'BUY' | 'SELL' = axe.axeSide === 'BID' ? 'SELL' : 'BUY';
@@ -367,6 +381,26 @@ export function TradingView({
                 />
               </div>
             </div>
+            {ticketFeasibility && (
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded text-xs">
+                <div className="text-slate-700">
+                  <span className="font-semibold text-slate-900">Order Size Feasibility (TR-02 / LQ):</span>{' '}
+                  <span className="font-mono tabular-nums">
+                    {ticketFeasibility.pctOfDailyVolume}% of Daily Vol · {ticketFeasibility.pctOfIssueSize}% of Issue · Est. {ticketFeasibility.estDaysToLiquidate}d to Execute
+                  </span>
+                </div>
+                <StatusIndicator
+                  level={
+                    ticketFeasibility.verdict === 'Executable T+0'
+                      ? 'nominal'
+                      : ticketFeasibility.verdict === 'Slice Across 2-3 Days'
+                        ? 'warning'
+                        : 'breach'
+                  }
+                  label={ticketFeasibility.verdict}
+                />
+              </div>
+            )}
             <div className="flex justify-end">
               <button
                 type="submit"
@@ -630,6 +664,26 @@ export function TradingView({
             title={`Dealer RFQ Quotes & Best-Execution Record · ${selectedOrder.id}`}
             subtitle="Venue price discovery & implementation shortfall evidence"
           >
+            {selectedOrderFeasibility && (
+              <div className="mb-3 p-2.5 bg-slate-50 border border-slate-200 rounded text-xs flex flex-wrap items-center justify-between gap-2">
+                <div className="text-slate-700">
+                  <span className="font-semibold text-slate-900">Size Feasibility &amp; Liquidity Depth:</span>{' '}
+                  <span className="font-mono tabular-nums">
+                    {selectedOrderFeasibility.pctOfDailyVolume}% ADV · {selectedOrderFeasibility.pctOfIssueSize}% Issue · {selectedOrderFeasibility.estDaysToLiquidate}d horizon
+                  </span>
+                </div>
+                <StatusIndicator
+                  level={
+                    selectedOrderFeasibility.verdict === 'Executable T+0'
+                      ? 'nominal'
+                      : selectedOrderFeasibility.verdict === 'Slice Across 2-3 Days'
+                        ? 'warning'
+                        : 'breach'
+                  }
+                  label={selectedOrderFeasibility.verdict}
+                />
+              </div>
+            )}
             {selectedOrder.rfqQuotes.length === 0 ? (
               <p className="text-xs text-slate-500">
                 Awaiting dealer RFQ responses (auto-populated upon routing).
