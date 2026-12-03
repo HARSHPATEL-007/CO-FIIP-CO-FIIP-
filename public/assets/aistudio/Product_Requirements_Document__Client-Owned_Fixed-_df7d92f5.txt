@@ -1,0 +1,1035 @@
+﻿Product Requirements Document: Client-Owned Fixed-Income Asset Management Platform with ERM, Data, and AI 
+1. Overview 
+Product name: Client-Owned Fixed Income Intelligence Platform (CO-FIIP) 
+Purpose: Build an integrated platform for a client-owned fixed-income asset manager to research, construct, trade, monitor, risk-manage, and report fixed-income portfolios using governed data and responsible AI. 
+Primary users: Portfolio managers, credit analysts, traders, risk managers, compliance officers, operations teams, client-service teams, data engineers, AI/model owners, and executives. 
+Business objective: Improve investment decision quality, risk transparency, operational efficiency, client trust, and scalable growth without compromising fiduciary duty or regulatory controls. 
+Fixed-income platforms commonly combine portfolio management, order management, risk and compliance, and data analytics; mature systems support pre-trade compliance, portfolio 
+analytics, trading, position management, and post-trade processing. 2. Product vision 
+[1] [2] 
+Create a single operating system where every investment decision is supported by trusted data, constrained by client mandates and enterprise risk appetite, enhanced by AI where appropriate, and fully auditable from research through client reporting. 
+North-star outcome: Every portfolio decision can be explained by its investment rationale, data inputs, risk impact, compliance status, human approver, and client outcome. 
+3. Target users and jobs to be done
+User 
+	Primary jobs to be done
+	Portfolio manager
+	Research markets, construct portfolios, rebalance, assess trade impact, and explain performance
+	Credit analyst 
+	Analyze issuers, monitor covenants, ratings, spreads, and credit events
+	Trader 
+	Source liquidity, execute trades, minimize cost, and manage counterparty exposure
+	Risk manager 
+	Monitor limits, stress portfolios, validate models, and escalate risk
+	
+
+
+
+User 
+	Primary jobs to be done
+	Compliance officer 
+	Enforce mandates, restricted lists, conflicts, disclosures, and surveillance
+	Operations 
+	Reconcile positions, cash, trades, corporate actions, settlements, and data
+	Client service 
+	Deliver transparent reporting and respond to client questions
+	Data and AI team 
+	Maintain data quality, pipelines, models, access, and AI governance
+	Executive and 
+board
+	Oversee risk appetite, performance, client outcomes, and material risks
+	
+
+
+
+4. Scope 
+In scope 
+Client, mandate, fund, account, and portfolio management. 
+Fixed-income research, portfolio construction, rebalancing, and optimization. Pre-trade compliance, order management, execution, and post-trade processing. Market, credit, liquidity, concentration, counterparty, operational, and model risk. Enterprise data platform, data quality, lineage, security, and access control. 
+AI research, analytics, document extraction, compliance support, and client-reporting assistance. 
+Model inventory, validation, monitoring, change management, and retirement. Client reporting, attribution, factsheets, and audit-ready decision records. ERM dashboards, escalation workflows, incident management, and governance reporting. 
+Out of scope for version 1 
+Equity, alternatives, private credit, real estate, and crypto asset classes. 
+Fully autonomous trading or autonomous client-advice decisions. 
+Retail direct-to-consumer brokerage. 
+Tax optimization for all jurisdictions. 
+Proprietary market-data creation. 
+Fully automated regulatory filings, unless legally reviewed and approved. 
+5. Key product principles
+Client first: Client mandates, suitability, transparency, and investor outcomes override internal convenience. 
+One source of truth: Investment, risk, operations, compliance, and reporting consume reconciled enterprise data. 
+Risk-aware by design: Every workflow includes limits, controls, exceptions, ownership, and auditability. 
+Human accountability: AI may analyze, summarize, recommend, or flag; accountable humans approve material decisions. 
+Proportionate AI controls: Higher-impact AI use cases require stronger validation, oversight, monitoring, and approval. 
+Explainability: Users must understand why the system produced a result and what data or assumptions drove it. 
+Auditability: Every material action, data change, model version, approval, and client facing output is traceable. 
+MAS expects financial institutions to maintain AI inventories, assess risk materiality, and apply lifecycle controls including data governance, testing, human oversight, cybersecurity, 
+monitoring, and change management. 6. Functional requirements 
+[3] [4] 
+6.1 Client and mandate management
+ID 
+	Requirement 
+	Priority
+	CL 
+01
+	Create and maintain client, fund, account, mandate, and sub-portfolio records
+	Must 
+have
+	CL 
+02
+	Configure investment guidelines: benchmark, duration, credit quality, sector, issuer, country, currency, liquidity, ESG, and restricted-security rules
+	Must 
+have
+	CL 
+03
+	Support client-specific restrictions, exclusions, targets, and custom reporting preferences
+	Must 
+have
+	CL 
+04
+	Maintain suitability attributes: risk tolerance, horizon, liquidity needs, income needs, concentration limits, and investment constraints
+	Must 
+have
+	CL 
+05
+	Version client mandates and retain historical rules, approvals, and effective dates
+	Must 
+have
+	CL 
+06
+	Flag conflicting, incomplete, or ambiguous mandate rules before portfolio construction
+	Must 
+have
+	CL 
+07
+	Provide client-owner governance records, fee disclosures, conflicts, and investor-rights documentation
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+A portfolio manager can create a mandate with at least 20 configurable restriction types. A mandate change creates a new version and preserves the prior version. 
+A conflicting rule, such as incompatible duration and credit-quality constraints, triggers a validation error. 
+All client-facing reports can be traced to the mandate version used at the reporting date. 
+6.2 Fixed-income research 
+ID 
+	Requirement 
+	Priority
+	RS 
+01
+	Maintain issuer, security, sector, country, rating, maturity, coupon, seniority, and collateral reference data
+	Must 
+have
+	RS 
+02
+	Provide macro research on rates, inflation, central banks, growth, issuance, and fund flows
+	Must 
+have
+	RS 
+03
+	Provide credit research on financials, leverage, coverage, liquidity, maturity wall, covenants, ratings, and recovery
+	Must 
+have
+	RS 
+04
+	Support research notes with thesis, conviction, catalysts, risks, target price/spread, and review date
+	Must 
+have
+	RS 
+05
+	Track rating actions, credit events, defaults, restructurings, and watchlist changes
+	Must 
+have
+	RS 
+06
+	Provide relative-value screening by yield, spread, duration, sector, rating, maturity, and liquidity
+	Must 
+have
+	RS 
+07
+	Use AI to summarize filings, extract covenant terms, compare issuer disclosures, and generate research briefs with source citations
+	Should 
+have
+	RS 
+08
+	Prevent AI-generated research from being published or used in a material decision without analyst review
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+A credit analyst can open an issuer page showing financials, ratings, securities, exposure, covenants, research notes, and credit events. 
+AI-generated summaries display source documents and confidence/limitations. 
+A user can reject, edit, or approve an AI summary; the original output, edits, reviewer, and timestamp are retained. 
+No AI output enters an investment-committee pack without an identified human reviewer. 
+6.3 Portfolio construction and rebalancing
+ID 
+	Requirement 
+	Priority
+	PC 
+01
+	Construct portfolios against a benchmark, target duration, credit quality, sector allocation, yield, liquidity, and risk budget
+	Must 
+have
+	PC 
+02
+	Support multi-account construction, allocation, rebalancing, and portfolio-level or sleeve-level optimization
+	Must 
+have
+	PC 
+03
+	Calculate proposed-trade impact on duration, spread duration, credit quality, concentration, liquidity, tracking error, yield, and expected return
+	Must 
+have
+	PC 
+04
+	Support what-if trades before promotion to the order-management system
+	Must 
+have
+	PC 
+05
+	Support cash forecasting from coupons, maturities, subscriptions, redemptions, settlements, and margin calls
+	Must 
+have
+	
+
+
+
+ID 
+	Requirement 
+	Priority
+	PC 
+06
+	Provide portfolio optimization with constraints for mandates, liquidity, turnover, transaction costs, and risk limits
+	Should 
+have
+	PC 
+07
+	Support liability-driven objectives, including duration matching, cash-flow matching, and funded-status sensitivity
+	Should 
+have
+	PC 
+08
+	Maintain a full decision record: rationale, inputs, constraints, alternatives considered, approvals, and final allocation
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+A manager can simulate a trade and see before/after risk and compliance metrics. 
+A proposed trade that breaches a mandate or firm limit is blocked or requires documented exception approval. 
+Rebalancing can run across multiple accounts while preserving each account’s individual constraints. 
+Every optimization run stores model version, input data snapshot, constraints, objective function, and output. 
+6.4 Trading and execution
+ID 
+	Requirement 
+	Priority
+	TR 
+01
+	Create, approve, route, amend, cancel, and allocate orders 
+	Must have
+	TR 
+02
+	Provide a trading blotter with live quotes, dealer inventory, order status, fills, and exceptions
+	Must have
+	TR 
+03
+	Support RFQ, voice-ticket capture, electronic trading, and dealer connectivity 
+	Must have
+	TR 
+04
+	Calculate transaction costs, implementation shortfall, spread cost, market impact, and execution-quality benchmarks
+	Should 
+have
+	TR 
+05
+	Maintain approved-counterparty lists, credit limits, settlement instructions, and exposure monitoring
+	Must have
+	TR 
+06
+	Capture trade confirmations, allocations, settlements, fails, corporate actions, and reconciliations
+	Must have
+	TR 
+07
+	Enforce best-execution policies and generate exception reports 
+	Must have
+	TR 
+08
+	Provide audit trails for order creation, amendment, approval, routing, execution, and allocation
+	Must have
+	
+
+
+
+Acceptance criteria 
+A trader cannot route an order without passing mandatory pre-trade compliance checks or obtaining an approved exception. 
+Every order has an immutable audit trail. 
+A trade break appears in an exception queue with owner, severity, root cause, and resolution status. 
+Execution-cost metrics can be compared across dealers, venues, and time periods. 6.5 Risk management 
+Market risk 
+ID 
+	Requirement 
+	Priority
+	RM 
+01
+	Calculate portfolio, sleeve, benchmark, and active-position duration, convexity, yield, spread duration, and key-rate exposures
+	Must 
+have
+	RM 
+02
+	Calculate VaR, expected shortfall, volatility, tracking error, beta, and factor exposures
+	Must 
+have
+	RM 
+03
+	Provide scenario analysis for parallel and non-parallel yield-curve shifts, spread widening, inflation shocks, currency moves, and policy paths
+	Must 
+have
+	RM 
+04
+	Provide stress testing at portfolio, sector, issuer, and security level
+	Must 
+have
+	RM 
+05
+	Provide reverse stress testing to identify scenarios that breach loss, liquidity, or mandate thresholds
+	Should 
+have
+	RM 
+06
+	Provide drill-down from portfolio risk to sleeve, sector, issuer, security, and risk factor
+	Must 
+have
+	
+
+
+
+Credit risk 
+ID 
+	Requirement 
+	Priority
+	CR 
+01
+	Aggregate exposure by issuer, obligor group, parent, subsidiary, sector, country, rating, maturity, and seniority
+	Must 
+have
+	CR 
+02
+	Maintain credit ratings, outlooks, watchlists, downgrades, defaults, and recovery assumptions
+	Must 
+have
+	CR 
+03
+	Calculate probability of default, loss given default, expected loss, and stressed loss
+	Must 
+have
+	CR 
+04
+	Monitor covenants, leverage, interest coverage, liquidity, maturity walls, and collateral
+	Must 
+have
+	CR 
+05
+	Trigger alerts for rating changes, spread moves, covenant breaches, maturity concentration, and issuer-news events
+	Must 
+have
+	
+
+
+
+Liquidity risk
+ID 
+	Requirement 
+	Priority
+	LQ 
+01
+	Score security liquidity using volume, turnover, issue size, dealer quotes, bid-ask spread, and market depth
+	Must 
+have
+	LQ 
+02
+	Calculate portfolio time-to-liquidity under normal and stressed conditions
+	Must 
+have
+	
+
+
+
+ID 
+	Requirement 
+	Priority
+	LQ 
+03
+	Model redemption stress, investor concentration, cash coverage, and liquid-asset thresholds
+	Must 
+have
+	LQ 
+04
+	Estimate fire-sale impact and loss under forced-selling scenarios
+	Must 
+have
+	LQ 
+05
+	Alert when cash, liquid assets, or liquidity coverage fall below defined thresholds
+	Must 
+have
+	
+
+
+
+Operational and counterparty risk 
+ID 
+	Requirement 
+	Priority
+	OR 
+01
+	Monitor trade breaks, settlement fails, pricing exceptions, corporate-action errors, and reconciliation breaks
+	Must 
+have
+	OR 
+02
+	Maintain vendor, custodian, administrator, dealer, cloud, and AI-vendor risk registers
+	Must 
+have
+	OR 
+03
+	Track cybersecurity incidents, access anomalies, vulnerabilities, and remediation status
+	Must 
+have
+	OR 
+04
+	Support business-continuity and disaster-recovery testing with recovery-time and recovery-point objectives
+	Must 
+have
+	OR 
+05
+	Maintain operational-risk incidents, root causes, remediation owners, and closure evidence
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+A risk manager can view current and historical limit utilization by portfolio, strategy, sector, issuer, and risk type. 
+A limit breach automatically creates an exception with owner, severity, escalation path, and due date. 
+A user can run a defined stress scenario and see P&L, duration, spread, liquidity, and concentration impact. 
+A reverse stress test identifies at least one scenario that breaches a selected threshold. 
+6.6 Enterprise risk management
+ID 
+	Requirement 
+	Priority
+	ER 
+01
+	Maintain board-approved risk-appetite statements by risk type
+	Must 
+have
+	ER 
+02
+	Define a limit hierarchy: firm, strategy, fund, sleeve, portfolio, sector, issuer, and security
+	Must 
+have
+	ER 
+03
+	Provide real-time pre-trade and post-trade limit monitoring
+	Must 
+have
+	ER 
+04
+	Support warning thresholds, hard limits, exception approval, and escalation workflows
+	Must 
+have
+	
+
+
+
+ID 
+	Requirement 
+	Priority
+	ER 
+05
+	Maintain a risk-event register with severity, owner, remediation plan, and status
+	Must 
+have
+	ER 
+06
+	Produce ERM dashboards for executives and board committees
+	Must 
+have
+	ER 
+07
+	Support periodic risk-appetite review, control testing, and issue remediation tracking
+	Must 
+have
+	ER 
+08
+	Integrate market, credit, liquidity, operational, technology, model, compliance, conduct, and reputational risk
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+Each limit has an owner, threshold, measurement frequency, escalation path, and remediation workflow. 
+A warning, breach, or repeated breach produces distinct alerts and escalation actions. 
+A board user can view risk appetite, limit utilization, top risks, incidents, and remediation status in one dashboard. 
+Every risk exception retains approver, rationale, expiry date, and compensating controls. 
+6.7 Data platform
+ID 
+	Requirement 
+	Priority
+	DA 
+01
+	Ingest market data, positions, trades, prices, yields, spreads, ratings, benchmarks, issuer data, client data, and corporate actions
+	Must 
+have
+	DA 
+02
+	Maintain a golden-source security, position, price, benchmark, client, and mandate master
+	Must 
+have
+	DA 
+03
+	Validate completeness, accuracy, freshness, consistency, format, duplicates, outliers, and cross-field integrity
+	Must 
+have
+	DA 
+04
+	Maintain data lineage from source to transformation to report, model, dashboard, and client output
+	Must 
+have
+	DA 
+05
+	Provide data-quality scorecards by domain, source, owner, and downstream consumer
+	Must 
+have
+	DA 
+06
+	Provide exception queues with owner, severity, root cause, remediation, and closure evidence
+	Must 
+have
+	DA 
+07
+	Version data snapshots and support historical reconstruction and restatement
+	Must 
+have
+	DA 
+08
+	Enforce role-based access, least privilege, encryption, data classification, and audit logging
+	Must 
+have
+	DA 
+09
+	Prevent confidential client or proprietary data from entering unapproved external AI tools
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+A data engineer can trace any report metric back to its source system and transformation rules. 
+A stale price, missing rating, duplicate security, or reconciliation break creates a prioritized exception. 
+A data-quality score is available by domain and source, with trend history. A user cannot access data beyond their approved role and entitlement. 
+6.8 AI and model governance
+ID 
+	Requirement 
+	Priority
+	AI 
+01
+	Maintain an inventory of all AI systems, models, vendor tools, embedded AI features, prompts, and agents
+	Must 
+have
+	AI 
+02
+	Classify each use case by purpose, owner, data sources, autonomy, client impact, investment impact, regulatory impact, and risk materiality
+	Must 
+have
+	AI 
+03
+	Require use-case approval before development or deployment
+	Must 
+have
+	AI 
+04
+	Support independent validation, testing, benchmarking, sensitivity analysis, and reproducibility checks
+	Must 
+have
+	AI 
+05
+	Provide human oversight workflows based on use-case risk: review every output, sample outputs, approve actions, or override decisions
+	Must 
+have
+	AI 
+06
+	Provide explainability: inputs, drivers, confidence, limitations, assumptions, and rationale
+	Must 
+have
+	AI 
+07
+	Monitor accuracy, drift, data quality, bias, security, user feedback, override rates, and business outcomes
+	Must 
+have
+	AI 
+08
+	Manage model and prompt changes through versioning, testing, approval, rollback, and post-implementation review
+	Must 
+have
+	AI 
+09
+	Support safe retirement, data archiving, access revocation, and dependency cleanup
+	Must 
+have
+	AI 
+10
+	Maintain audit logs for prompts, retrieved documents, model version, output, human review, and final decision
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+Every AI use case has a named business owner, model owner, risk owner, and approval status. 
+A high-risk AI use case cannot deploy without completed validation, human-oversight design, and approved monitoring metrics. 
+A user can view why an AI output was produced, including cited sources and key drivers. 
+A material model or prompt change requires retesting and approval before production deployment. 
+A retired model no longer receives production data or user access. 
+6.9 Compliance and conduct 
+ID 
+	Requirement 
+	Priority
+	CM 
+01
+	Perform pre-trade and post-trade mandate-compliance checks
+	Must 
+have
+	CM 
+02
+	Maintain restricted-security, issuer, country, sector, and activity lists
+	Must 
+have
+	CM 
+03
+	Manage conflicts, affiliated securities, cross-trades, allocations, and personal-account dealing
+	Must 
+have
+	CM 
+04
+	Support information barriers, insider-list management, and surveillance alerts
+	Must 
+have
+	CM 
+05
+	Review marketing materials, factsheets, performance claims, and AI-generated client communications
+	Must 
+have
+	CM 
+06
+	Maintain regulatory-obligation mapping, control testing, issues, and remediation
+	Must 
+have
+	CM 
+07
+	Support complaint intake, investigation, escalation, and resolution tracking
+	Must 
+have
+	CM 
+08
+	Maintain immutable compliance audit trails
+	Must 
+have
+	
+
+
+
+Acceptance criteria 
+A restricted security cannot be purchased without a documented compliance exception. 
+A marketing document containing an AI-generated claim cannot be released without compliance approval. 
+A compliance officer can retrieve the full decision trail for any trade, exception, or client communication. 
+6.10 Client reporting
+ID 
+	Requirement 
+	Priority
+	RP-01 
+	Generate performance, holdings, attribution, risk, liquidity, credit, and cash reports 
+	Must have
+	RP 
+02
+	Provide benchmark-relative performance and contribution analysis 
+	Must have
+	RP 
+03
+	Explain performance by rates, credit, sector, currency, security selection, trading, and cash
+	Must have
+	RP 
+04
+	Provide client-ready factsheets, quarterly reports, custom reports, and portfolio comparisons
+	Must have
+	RP 
+05
+	Use AI to draft plain-language explanations, subject to accuracy and compliance review
+	Should 
+have
+	RP 
+06
+	Provide report-version control, approval workflow, distribution logs, and audit trail 
+	Must have
+	
+
+
+
+ID 
+	Requirement 
+	Priority
+	RP-07 
+	Provide client portals with appropriate permissions and data-security controls
+	Should 
+have
+	
+
+
+
+Acceptance criteria 
+A client report reconciles to the official books and records. 
+Every performance number can be traced to source data and calculation logic. AI-generated narrative cannot be distributed without human and compliance approval. A report version, approver, distribution date, and recipient list are retained. 
+7. Non-functional requirements 
+Category 
+	Requirement
+	Performance
+	Portfolio risk analytics for a 1,000-security portfolio should complete within 30 seconds for standard analytics; complex scenario runs may be asynchronous
+	Scalability
+	Support at least 100 portfolios, 100,000 securities, and 1 million daily price observations in the initial production design
+	Availability 
+	Core investment, risk, and trading workflows target 99.9% availability during market hours
+	Disaster 
+recovery
+	Critical systems must support defined recovery-time and recovery-point objectives, with tested failover
+	Security
+	Role-based access, encryption, privileged-access management, vulnerability management, logging, and incident response
+	Auditability
+	Immutable audit logs for data, models, decisions, approvals, exceptions, and client communications
+	Usability
+	Core portfolio-manager workflows should require no more than five clicks for a standard risk review
+	Interoperability
+	API-first integration with order-management, custodial, market-data, risk, CRM, reporting, and AI systems
+	Data residency 
+	Support configurable data residency, retention, deletion, and cross-border transfer controls
+	Accessibility 
+	Meet recognized accessibility standards for core user interfaces
+	
+
+
+
+8. AI use-case roadmap 
+Phase 1: Assistive AI
+Research-document summarization. 
+Filing and covenant extraction. 
+Market-news briefing. 
+Meeting-note summarization. 
+Client-report narrative drafting. 
+Controls: source citations, confidence indicators, human review, restricted-data controls, audit logging. 
+Phase 2: Decision-support AI 
+Relative-value screening. 
+Spread and factor attribution. 
+Liquidity-risk signal detection. 
+Compliance-anomaly detection. 
+Portfolio what-if analysis. 
+Controls: independent validation, backtesting, explainability, human challenge, performance monitoring. 
+Phase 3: High-impact AI 
+Portfolio optimization recommendations. 
+Trade recommendations. 
+Client-suitability recommendations. 
+Automated compliance triage. 
+Agentic workflows that access multiple systems. 
+Controls: independent validation, approval workflow, constrained permissions, full audit trail, incident response, enhanced monitoring, and human sign-off. 
+AI use cases should be designed with human oversight proportionate to their risk and purpose; 
+material changes must remain traceable and pass change-management review. 9. Data model essentials 
+Core entities
+Client 
+Fund 
+Account 
+Mandate 
+Portfolio 
+Security 
+Issuer 
+Position 
+Trade 
+Order 
+[5] [6] 
+Price 
+Yield 
+Spread 
+Rating 
+Benchmark 
+Risk limit 
+Risk exception 
+Stress scenario 
+Model 
+AI use case 
+Data source 
+Data-quality issue 
+Report 
+Approval 
+Audit event 
+Critical relationships 
+One client may have many funds and accounts. 
+One mandate governs one or more portfolios. 
+One portfolio contains many positions. 
+One security belongs to one issuer and may have many prices, ratings, and risk measures. One trade creates one or more allocations across accounts. 
+One limit may generate many exceptions. 
+One AI use case may consume many data sources and produce many outputs. 
+One report must reference the data snapshot, mandate version, model version, and approval record used to create it. 
+10. Roles and permissions
+Role 
+	Create 
+	Approve 
+	View 
+	Restricted actions
+	Portfolio 
+manager
+	Research notes, trade intents, portfolio 
+changes
+	Portfolio allocation 
+within mandate
+	Full portfolio 
+and risk data
+	Cannot override 
+hard compliance 
+limits
+	Credit 
+analyst
+	Research notes, issuer views
+	Research publication
+	Issuer and 
+credit data
+	Cannot place 
+trades
+	Trader
+	Orders, execution 
+records
+	Order routing within 
+authority
+	Blotter and 
+liquidity data
+	Cannot change 
+mandates or limits
+	
+
+
+
+Role 
+	Create 
+	Approve 
+	View 
+	Restricted actions
+	Risk 
+manager
+	Risk limits, scenarios, exceptions
+	Risk exceptions 
+within authority
+	Full risk data
+	Cannot approve 
+own limit exception
+	Compliance 
+officer
+	Restrictions, 
+surveillance cases
+	Compliance 
+exceptions and 
+communications
+	Full compliance data
+	Cannot alter 
+investment 
+positions
+	Operations
+	Reconciliations, 
+breaks, corporate 
+actions
+	Operational 
+exceptions
+	Operational 
+data
+	Cannot approve 
+investment 
+decisions
+	Data 
+engineer
+	Pipelines, 
+transformations, data mappings
+	Data-release changes
+	Data lineage 
+and quality
+	Cannot approve AI 
+business use cases
+	AI/model 
+owner
+	Models, prompts, 
+evaluations
+	Model deployment 
+within authority
+	Model 
+inventory and 
+monitoring
+	Cannot self 
+approve high-risk 
+models
+	Executive
+	Strategy and risk 
+appetite
+	Material exceptions 
+and policies
+	Executive 
+dashboards
+	Cannot bypass 
+segregation-of 
+duties controls
+	
+
+
+
+11. Key workflows 
+Investment-decision workflow 
+1. Analyst identifies an opportunity or risk. 
+2. System aggregates market, issuer, position, liquidity, and macro data. 3. AI summarizes relevant research and flags material changes. 
+4. Analyst validates output and records an investment thesis. 
+5. Portfolio manager models the proposed trade. 
+6. System calculates risk, liquidity, compliance, cost, and benchmark impact. 7. Portfolio manager obtains required approval if thresholds are triggered. 8. Trader executes within approved authority. 
+9. Operations reconciles the trade. 
+10. Risk monitors post-trade exposure and limit utilization. 
+11. Client reporting explains the outcome and attribution. 
+AI-use-case workflow
+1. Business owner submits a use case. 
+2. AI/data council classifies risk materiality. 
+3. Data owner confirms data quality, lineage, and access. 
+4. Model owner develops and tests the solution. 
+5. Independent validator reviews methodology and controls. 
+6. Compliance, security, and risk approve deployment. 
+7. System monitors performance, drift, overrides, and incidents. 
+8. Material changes require retesting and approval. 
+9. Retirement includes access revocation, archiving, and dependency cleanup. 
+12. Metrics and KPIs 
+Area 
+	KPI 
+	Target
+	Investment 
+	Information ratio 
+	Defined per strategy
+	Investment 
+	Active share and tracking error 
+	Within mandate tolerance
+	Risk 
+	Limit-breach rate 
+	Trending down
+	Risk 
+	Exception resolution time 
+	Within defined SLA
+	Risk 
+	Stress-test completion 
+	100% of required portfolios
+	Liquidity 
+	Redemption-coverage ratio 
+	Above policy threshold
+	Data 
+	Data-quality score 
+	Above agreed threshold
+	Data 
+	Reconciliation-break rate 
+	Trending down
+	AI 
+	AI-output accuracy 
+	Above agreed threshold
+	AI 
+	Human-review completion 
+	100% for material use cases
+	AI 
+	Model drift alerts resolved 
+	Within defined SLA
+	Operations 
+	Trade-break rate 
+	Below agreed threshold
+	Client 
+	Reporting timeliness 
+	100% by contractual deadline
+	Client 
+	Complaint rate 
+	Below agreed threshold
+	Governance 
+	High-risk AI use cases with completed validation 
+	100%
+	
+
+
+
+13. Release plan 
+
+
+Client, mandate, portfolio, security, position, trade, and price data model. Core fixed-income analytics: duration, yield, spread, credit, concentration, and liquidity. Daily reconciliation and data-quality exception management. 
+Basic limit monitoring and risk dashboard. 
+Research-note workflow and audit trail. 
+One AI pilot: research summarization with mandatory human review. 
+
+
+Portfolio construction, rebalancing, what-if analysis, and pre-trade compliance. Order management, execution capture, allocations, and post-trade workflow. Credit research, covenant monitoring, rating migration, and issuer alerts. Stress testing, VaR, liquidity stress, and reverse stress testing. 
+Model inventory, validation workflow, and AI governance policy. 
+Client reporting with attribution and risk explanation. 
+
+
+Multi-account optimization and portfolio-allocation engine. 
+Advanced scenario library and reverse stress testing. 
+AI-powered relative-value screening, compliance triage, and client-report drafting. Model-performance monitoring, drift detection, and automated change control. Client portal, custom reporting, and advanced client analytics. 
+Enterprise governance dashboards for board and risk committees. 
+14. Dependencies 
+Licensed market, pricing, ratings, issuer, benchmark, and macro data. 
+Custodian, administrator, broker, dealer, and venue connectivity. 
+Portfolio-management, order-management, risk, and accounting systems. Identity, access-management, cybersecurity, and logging infrastructure. Data-engineering platform, warehouse or lakehouse, orchestration, and lineage tooling. AI platform, model registry, evaluation framework, document store, and monitoring tools. Legal, compliance, tax, and regulatory review for client-facing and AI-enabled features. 
+15. Risks and mitigations
+Risk 
+	Impact 
+	Mitigation
+	Poor data quality
+	Wrong risk, performance, or AI output
+	Golden source, validation rules, reconciliation, lineage, and exception ownership
+	AI hallucination
+	Misleading research or client 
+communication
+	Source citations, human review, accuracy testing, restricted publication workflow
+	Model drift
+	Deteriorating investment or risk decisions
+	Continuous monitoring, backtesting, revalidation, and change control
+	Mandate breach
+	Client harm and regulatory 
+exposure
+	Pre-trade compliance, hard limits, exception approval, and audit trail
+	Liquidity 
+mismatch
+	Inability to meet redemptions
+	Cash forecasting, liquidity scores, redemption stress, and fire-sale analysis
+	
+
+
+
+Risk 
+	Impact 
+	Mitigation
+	Concentration risk
+	Large loss from a single issuer or sector
+	Multi-level limits, exposure aggregation, and escalation
+	Cyber incident
+	Data loss, operational disruption, reputational harm
+	Access control, encryption, monitoring, incident response, and resilience testing
+	Vendor 
+dependency
+	Service interruption or loss of 
+control
+	Due diligence, contractual rights, exit plans, and alternative-source strategy
+	Unclear 
+accountability
+	Poor decisions and audit failures
+	RACI model, approval matrices, segregation of duties, and immutable logs

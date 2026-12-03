@@ -1,0 +1,8 @@
+{
+  "name": "CO-FIIP — Fixed Income Intelligence Platform",
+  "description": "Client-owned fixed-income asset management operating system integrating portfolio construction, pre-trade compliance, OMS, enterprise risk management, data lineage, and governed AI workflows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
