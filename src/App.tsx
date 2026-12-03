@@ -55,6 +55,14 @@ import {
   UserRole,
   WatchlistEntry,
   WhatIfSimulationResult,
+  ResearchDocumentRecord,
+  IamAbacPolicyEntry,
+  PrivilegedAccessRequest,
+  ReportScheduleItem,
+  FirmPolicyRecord,
+  ControlTestEvidenceRecord,
+  GovernanceNotification,
+  AiFoundationAsset,
 } from './domain/types';
 import {
   SEED_AI_BRIEFS,
@@ -111,6 +119,14 @@ import {
   SEED_TRADE_BREAKS,
   SEED_VENDORS,
   SEED_WATCHLIST,
+  SEED_RESEARCH_DOCUMENTS,
+  SEED_IAM_ABAC_POLICIES,
+  SEED_PRIVILEGED_ACCESS_REQUESTS,
+  SEED_REPORT_SCHEDULES,
+  SEED_FIRM_POLICIES,
+  SEED_CONTROL_TESTS,
+  SEED_GOVERNANCE_NOTIFICATIONS,
+  SEED_AI_FOUNDATION_ASSETS,
 } from './domain/seedData';
 import {
   calculateLiquidityStress,
@@ -258,6 +274,14 @@ export default function App() {
   const [apiCatalog, setApiCatalog] = useState<ApiCatalogEndpoint[]>(SEED_API_CATALOG);
   const [apiIntegrations, setApiIntegrations] = useState<ApiIntegrationConnection[]>(SEED_API_INTEGRATIONS);
   const [platformFeatures, setPlatformFeatures] = useState<PlatformFeatureRecord[]>(SEED_PLATFORM_FEATURES);
+  const [researchDocs, setResearchDocs] = useState<ResearchDocumentRecord[]>(SEED_RESEARCH_DOCUMENTS);
+  const [iamPolicies, setIamPolicies] = useState<IamAbacPolicyEntry[]>(SEED_IAM_ABAC_POLICIES);
+  const [pamRequests, setPamRequests] = useState<PrivilegedAccessRequest[]>(SEED_PRIVILEGED_ACCESS_REQUESTS);
+  const [reportSchedules, setReportSchedules] = useState<ReportScheduleItem[]>(SEED_REPORT_SCHEDULES);
+  const [firmPolicies, setFirmPolicies] = useState<FirmPolicyRecord[]>(SEED_FIRM_POLICIES);
+  const [controlTests, setControlTests] = useState<ControlTestEvidenceRecord[]>(SEED_CONTROL_TESTS);
+  const [notifications, setNotifications] = useState<GovernanceNotification[]>(SEED_GOVERNANCE_NOTIFICATIONS);
+  const [aiFoundationAssets] = useState<AiFoundationAsset[]>(SEED_AI_FOUNDATION_ASSETS);
 
   const activePortfolio = portfolios.find((p) => p.id === activePortfolioId) ?? portfolios[0];
   const activeMandate = mandates.find((m) => m.id === activePortfolio.mandateId) ?? mandates[0];
@@ -2062,6 +2086,123 @@ export default function App() {
     appendAudit('Operations', `Registered Platform Feature ${nextId}`, payload.name, payload.acceptanceCriteria);
   };
 
+  // Phase 1 Foundation Handlers (Research Docs, IAM/PAM, Report Schedules, Policies, Controls, Notifications)
+  const handleIngestResearchDoc = (doc: Omit<ResearchDocumentRecord, 'id' | 'ingestedAt' | 'status'>) => {
+    const id = `DOC-RS-${String(researchDocs.length + 1).padStart(2, '0')}`;
+    setResearchDocs((prev) => [
+      { ...doc, id, ingestedAt: nowUtc(), status: 'Retained' },
+      ...prev,
+    ]);
+    appendAudit('Data', `Ingested Research Document ${id}`, doc.title, `${doc.issuerName} · ${doc.classification}`);
+  };
+
+  const handleUpdateDocRetentionStatus = (docId: string, status: ResearchDocumentRecord['status']) => {
+    setResearchDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status } : d)));
+    appendAudit('Data', `Updated Document Retention (${status})`, docId, `Document transitioned to ${status}.`);
+  };
+
+  const handleTriggerScheduledDelivery = (scheduleId: string) => {
+    const ts = nowUtc();
+    const target = reportSchedules.find((s) => s.id === scheduleId);
+    setReportSchedules((prev) =>
+      prev.map((s) => (s.id === scheduleId ? { ...s, lastDeliveredAt: ts, status: 'Delivered' } : s))
+    );
+    appendAudit('Reporting', `Executed Scheduled Delivery ${scheduleId}`, target?.reportName ?? scheduleId, `Distributed to ${target?.recipients ?? 'Recipients'} at ${ts}.`);
+  };
+
+  const handleCertifyAccessReview = (policyId: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setIamPolicies((prev) =>
+      prev.map((p) => (p.id === policyId ? { ...p, lastQuarterlyAccessReview: today, reviewStatus: 'Certified' } : p))
+    );
+    appendAudit('Compliance', `Certified Quarterly Access Review ${policyId}`, policyId, `Role & ABAC scope attested on ${today}.`);
+  };
+
+  const handleCreatePamRequest = (payload: {
+    accessType: PrivilegedAccessRequest['accessType'];
+    targetSystem: string;
+    incidentRef?: string;
+    timeWindowMinutes: number;
+    justification: string;
+  }) => {
+    const id = `PAM-2026-${String(pamRequests.length + 10).padStart(2, '0')}`;
+    setPamRequests((prev) => [
+      {
+        id,
+        requester: `${activeRole} User`,
+        role: activeRole,
+        accessType: payload.accessType,
+        targetSystem: payload.targetSystem,
+        incidentRef: payload.incidentRef,
+        timeWindowMinutes: payload.timeWindowMinutes,
+        justification: payload.justification,
+        status: 'Pending Approval',
+        sessionRecorded: true,
+        credentialRotatedAt: nowUtc(),
+      },
+      ...prev,
+    ]);
+    appendAudit('Compliance', `Submitted ${payload.accessType} Request ${id}`, payload.targetSystem, payload.justification);
+  };
+
+  const handleApprovePamRequest = (requestId: string) => {
+    const exp = new Date(Date.now() + 45 * 60000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    setPamRequests((prev) =>
+      prev.map((r) =>
+        r.id === requestId ? { ...r, status: 'Active Window', approvedBy: `${activeRole} User`, expiresAt: exp } : r
+      )
+    );
+    appendAudit('Compliance', `Approved Privileged Access Window ${requestId}`, requestId, `Time-bound window granted until ${exp} with immutable recording.`);
+  };
+
+  const handleRevokePamRequest = (requestId: string) => {
+    setPamRequests((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, status: 'Expired / Revoked', expiresAt: nowUtc() } : r))
+    );
+    appendAudit('Compliance', `Revoked Privileged Access ${requestId}`, requestId, 'Privileged token terminated.');
+  };
+
+  const handleRotatePamCredentials = (requestId: string) => {
+    const ts = nowUtc();
+    setPamRequests((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, credentialRotatedAt: ts } : r))
+    );
+    appendAudit('Operations', `Rotated Privileged Vault Credentials (${requestId})`, requestId, `Secret rotated cleanly at ${ts}.`);
+  };
+
+  const handleApproveFirmPolicy = (policyId: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setFirmPolicies((prev) =>
+      prev.map((p) => (p.id === policyId ? { ...p, approvalStatus: 'Approved', effectiveDate: today } : p))
+    );
+    appendAudit('Compliance', `Approved Firm Policy ${policyId}`, policyId, `Policy version approved and activated effective ${today}.`);
+  };
+
+  const handleRunControlTest = (testId: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const target = controlTests.find((t) => t.id === testId);
+    setControlTests((prev) =>
+      prev.map((t) =>
+        t.id === testId
+          ? {
+              ...t,
+              lastTestedAt: today,
+              result: 'Pass',
+              evidenceSummary: `Control test executed & verified Pass by ${activeRole} on ${today}.`,
+            }
+          : t
+      )
+    );
+    appendAudit('Compliance', `Executed Control Test ${target?.controlId ?? testId}`, target?.policyId ?? testId, `Evidence logged Pass on ${today}.`);
+  };
+
+  const handleAcknowledgeNotification = (notifId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notifId ? { ...n, acknowledged: true } : n))
+    );
+    appendAudit('Compliance', `Acknowledged Governance Alert ${notifId}`, notifId, `Alert acknowledged by ${activeRole}.`);
+  };
+
   const portfolioNavs = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of portfolios) {
@@ -2339,6 +2480,26 @@ export default function App() {
               onResolveServiceInquiry={handleResolveServiceInquiry}
               onSubmitAIUseCase={handleSubmitAIUseCase}
               onLogComplianceAnomalyBrief={handleLogComplianceAnomalyBrief}
+              securities={SEED_SECURITIES}
+              researchDocs={researchDocs}
+              iamPolicies={iamPolicies}
+              pamRequests={pamRequests}
+              reportSchedules={reportSchedules}
+              firmPolicies={firmPolicies}
+              controlTests={controlTests}
+              notifications={notifications}
+              aiFoundationAssets={aiFoundationAssets}
+              onIngestResearchDoc={handleIngestResearchDoc}
+              onUpdateDocRetentionStatus={handleUpdateDocRetentionStatus}
+              onTriggerScheduledDelivery={handleTriggerScheduledDelivery}
+              onCertifyAccessReview={handleCertifyAccessReview}
+              onCreatePamRequest={handleCreatePamRequest}
+              onApprovePamRequest={handleApprovePamRequest}
+              onRevokePamRequest={handleRevokePamRequest}
+              onRotatePamCredentials={handleRotatePamCredentials}
+              onApproveFirmPolicy={handleApproveFirmPolicy}
+              onRunControlTest={handleRunControlTest}
+              onAcknowledgeNotification={handleAcknowledgeNotification}
             />
           )}
 

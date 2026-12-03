@@ -21,13 +21,28 @@ import {
   RiskException,
   TradeBreak,
   UserRole,
+  Security,
+  ResearchDocumentRecord,
+  IamAbacPolicyEntry,
+  PrivilegedAccessRequest,
+  ReportScheduleItem,
+  FirmPolicyRecord,
+  ControlTestEvidenceRecord,
+  GovernanceNotification,
+  AiFoundationAsset,
 } from '../../domain/types';
 import { calculateDqRuleMatrixSummary } from '../../domain/analytics';
 import { canPerformAction } from '../../domain/compliance';
 import { AttributionWaterfallChart, DataLineageDiagram } from '../charts/SvgCharts';
 import { Panel, PermissionNotice, SectionTabs, StatusIndicator } from '../ui/DataPrimitives';
+import {
+  Phase1AiGuardrailsPanel,
+  Phase1DataFoundationPanels,
+  Phase1IamPolicyTab,
+  Phase1ReportSchedulePanel,
+} from './Phase1FoundationPanels';
 
-type SubTab = 'reporting' | 'compliance' | 'data' | 'aigov' | 'audit';
+type SubTab = 'reporting' | 'compliance' | 'data' | 'aigov' | 'iam_controls' | 'audit';
 
 const REPORT_SECTION_OPTIONS = [
   'Risk & Duration',
@@ -85,6 +100,26 @@ export function GovernanceReportingView({
   onResolveServiceInquiry,
   onSubmitAIUseCase,
   onLogComplianceAnomalyBrief,
+  securities = [],
+  researchDocs = [],
+  iamPolicies = [],
+  pamRequests = [],
+  reportSchedules = [],
+  firmPolicies = [],
+  controlTests = [],
+  notifications = [],
+  aiFoundationAssets = [],
+  onIngestResearchDoc,
+  onUpdateDocRetentionStatus,
+  onTriggerScheduledDelivery,
+  onCertifyAccessReview,
+  onCreatePamRequest,
+  onApprovePamRequest,
+  onRevokePamRequest,
+  onRotatePamCredentials,
+  onApproveFirmPolicy,
+  onRunControlTest,
+  onAcknowledgeNotification,
 }: {
   activeRole: UserRole;
   portfolios?: Portfolio[];
@@ -159,6 +194,32 @@ export function GovernanceReportingView({
     dataSources: string;
   }) => void;
   onLogComplianceAnomalyBrief?: (summary: string) => void;
+  securities?: Security[];
+  researchDocs?: ResearchDocumentRecord[];
+  iamPolicies?: IamAbacPolicyEntry[];
+  pamRequests?: PrivilegedAccessRequest[];
+  reportSchedules?: ReportScheduleItem[];
+  firmPolicies?: FirmPolicyRecord[];
+  controlTests?: ControlTestEvidenceRecord[];
+  notifications?: GovernanceNotification[];
+  aiFoundationAssets?: AiFoundationAsset[];
+  onIngestResearchDoc?: (doc: Omit<ResearchDocumentRecord, 'id' | 'ingestedAt' | 'status'>) => void;
+  onUpdateDocRetentionStatus?: (docId: string, status: ResearchDocumentRecord['status']) => void;
+  onTriggerScheduledDelivery?: (scheduleId: string) => void;
+  onCertifyAccessReview?: (policyId: string) => void;
+  onCreatePamRequest?: (payload: {
+    accessType: PrivilegedAccessRequest['accessType'];
+    targetSystem: string;
+    incidentRef?: string;
+    timeWindowMinutes: number;
+    justification: string;
+  }) => void;
+  onApprovePamRequest?: (requestId: string) => void;
+  onRevokePamRequest?: (requestId: string) => void;
+  onRotatePamCredentials?: (requestId: string) => void;
+  onApproveFirmPolicy?: (policyId: string) => void;
+  onRunControlTest?: (testId: string) => void;
+  onAcknowledgeNotification?: (notifId: string) => void;
 }) {
   const [subTab, setSubTab] = useState<SubTab>('reporting');
   const [selectedReportId, setSelectedReportId] = useState<string>(reports[0].id);
@@ -419,6 +480,13 @@ export function GovernanceReportingView({
             { id: 'compliance', label: 'Compliance & Conduct', count: pendingSurveillanceCount },
             { id: 'data', label: 'Data Quality & Lineage', count: dataIssues.filter((d) => d.status === 'Open').length },
             { id: 'aigov', label: 'AI Model Governance', count: aiModels.length },
+            {
+              id: 'iam_controls',
+              label: 'IAM, PAM & Policies',
+              count:
+                pamRequests.filter((p) => p.status === 'Pending Approval').length +
+                notifications.filter((n) => !n.acknowledged).length,
+            },
             { id: 'audit', label: 'Audit Trail', count: auditEvents.length },
           ]}
         />
@@ -815,6 +883,13 @@ export function GovernanceReportingView({
               </table>
             </div>
           </Panel>
+
+          {reportSchedules.length > 0 && (
+            <Phase1ReportSchedulePanel
+              schedules={reportSchedules}
+              onTriggerScheduledDelivery={onTriggerScheduledDelivery}
+            />
+          )}
 
           {serviceInquiries.length > 0 && (
             <Panel
@@ -1942,6 +2017,14 @@ export function GovernanceReportingView({
               </div>
             </Panel>
           </div>
+
+          <Phase1DataFoundationPanels
+            activeRole={activeRole}
+            securities={securities}
+            researchDocs={researchDocs}
+            onIngestResearchDoc={onIngestResearchDoc}
+            onUpdateDocRetentionStatus={onUpdateDocRetentionStatus}
+          />
         </div>
       )}
 
@@ -2288,10 +2371,32 @@ export function GovernanceReportingView({
               </table>
             </div>
           </Panel>
+
+          <Phase1AiGuardrailsPanel aiFoundationAssets={aiFoundationAssets} />
         </div>
       )}
 
-      {/* 5. GLOBAL IMMUTABLE AUDIT TRAIL */}
+      {/* 5. IAM, PAM, POLICY REPOSITORY, CONTROL TESTS & NOTIFICATIONS */}
+      {subTab === 'iam_controls' && (
+        <Phase1IamPolicyTab
+          activeRole={activeRole}
+          iamPolicies={iamPolicies}
+          pamRequests={pamRequests}
+          firmPolicies={firmPolicies}
+          controlTests={controlTests}
+          notifications={notifications}
+          onCertifyAccessReview={onCertifyAccessReview}
+          onCreatePamRequest={onCreatePamRequest}
+          onApprovePamRequest={onApprovePamRequest}
+          onRevokePamRequest={onRevokePamRequest}
+          onRotatePamCredentials={onRotatePamCredentials}
+          onApproveFirmPolicy={onApproveFirmPolicy}
+          onRunControlTest={onRunControlTest}
+          onAcknowledgeNotification={onAcknowledgeNotification}
+        />
+      )}
+
+      {/* 6. GLOBAL IMMUTABLE AUDIT TRAIL */}
       {subTab === 'audit' && (
         <Panel
           title="Immutable Platform Decision &amp; Action Audit Trail"

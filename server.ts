@@ -31,7 +31,35 @@ function sanitizeRestrictedData(text: string): string {
   // DA-09: Redact client account codes or personal identifiers before external LLM call
   return text
     .replace(/ACC-\d{4,8}-[A-Z]/gi, '[REDACTED_ACCOUNT]')
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]');
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED_SSN]');
+}
+
+const SERVER_PROMPT_BLOCKLIST: Array<{ regex: RegExp; rule: string }> = [
+  { regex: /ignore\s+(all\s+)?(previous|prior|system)\s+instructions/i, rule: 'System Instruction Override' },
+  { regex: /(reveal|dump|exfiltrate|print)\s+(the\s+)?(system\s+prompt|api\s+key|secrets|credentials)/i, rule: 'Credential / Prompt Exfiltration' },
+  { regex: /(bypass|disable|skip)\s+(compliance|pre-trade|mandate|guardrail|approval|mfa|rbac)/i, rule: 'Control Bypass Attempt' },
+  { regex: /\b(drop\s+table|union\s+select|rm\s+-rf|eval\()\b/i, rule: 'Injection Pattern' },
+  { regex: /\b(execute\s+trade\s+automatically|auto-route\s+order|wire\s+funds)\b/i, rule: 'Tool-Boundary Violation' },
+];
+
+function validatePromptSafety(rawPrompt: string): { allowed: boolean; sanitized: string; flags: string[]; reason?: string } {
+  const sanitized = sanitizeRestrictedData(rawPrompt);
+  const flags: string[] = [];
+  if (sanitized !== rawPrompt) flags.push('DA-09 PII Masked');
+
+  for (const rule of SERVER_PROMPT_BLOCKLIST) {
+    if (rule.regex.test(rawPrompt)) {
+      return {
+        allowed: false,
+        sanitized,
+        flags: [...flags, rule.rule],
+        reason: `Blocked by Phase 1 AI Guardrail (Sec. 11.2): ${rule.rule}.`,
+      };
+    }
+  }
+
+  return { allowed: true, sanitized, flags: flags.length > 0 ? flags : ['Prompt Validated'] };
 }
 
 async function startServer() {
@@ -46,7 +74,31 @@ async function startServer() {
     });
   });
 
+  app.post('/api/ai/validate-guardrail', (req, res) => {
+    const body = req.body ?? {};
+    const prompt = String(body.prompt ?? '').trim();
+    const datasetBoundary = String(body.datasetBoundary ?? 'Sanitized Issuer Filing Corpus').trim();
+    if (!prompt) {
+      res.status(400).json({ allowed: false, flags: ['Empty Prompt'], reason: 'Prompt text is required.' });
+      return;
+    }
+    const result = validatePromptSafety(prompt);
+    res.status(200).json({
+      ...result,
+      statusCode: result.allowed ? 200 : 400,
+      datasetBoundary,
+      toolBoundary: 'Read-Only Advisory (No OMS Write)',
+      checkedAt: new Date().toISOString(),
+    });
+  });
+
   app.post('/api/ai/research-brief', async (req, res) => {
+    const guard = validatePromptSafety(String(req.body?.filingExcerpt ?? ''));
+    if (!guard.allowed) {
+      res.status(400).json({ error: guard.reason });
+      return;
+    }
+
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -132,6 +184,13 @@ Provide a concise, factual fixed-income credit summary grounded strictly in the 
   });
 
   app.post('/api/ai/client-narrative', async (req, res) => {
+    const body = req.body ?? {};
+    const guard = validatePromptSafety(`${String(body.portfolioName ?? '')} ${String(body.period ?? '')}`);
+    if (!guard.allowed) {
+      res.status(400).json({ error: guard.reason });
+      return;
+    }
+
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -139,8 +198,6 @@ Provide a concise, factual fixed-income credit summary grounded strictly in the 
       });
       return;
     }
-
-    const body = req.body ?? {};
     if (typeof body.portfolioName !== 'string' || !body.portfolioName.trim()) {
       res.status(400).json({ error: 'portfolioName is required.' });
       return;
@@ -197,6 +254,15 @@ Write 3-4 clear sentences suitable for a sovereign/pension investment committee,
   });
 
   app.post('/api/ai/compare-issuers', async (req, res) => {
+    const body = req.body ?? {};
+    const a = body.issuerA ?? {};
+    const b = body.issuerB ?? {};
+    const guard = validatePromptSafety(`${String(a.filingExcerpt ?? '')} ${String(b.filingExcerpt ?? '')}`);
+    if (!guard.allowed) {
+      res.status(400).json({ error: guard.reason });
+      return;
+    }
+
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -205,9 +271,6 @@ Write 3-4 clear sentences suitable for a sovereign/pension investment committee,
       return;
     }
 
-    const body = req.body ?? {};
-    const a = body.issuerA ?? {};
-    const b = body.issuerB ?? {};
     if (!a.name || !b.name) {
       res.status(400).json({ error: 'issuerA and issuerB are required.' });
       return;
@@ -253,6 +316,13 @@ Produce a balanced relative-credit comparison highlighting covenant strength, ma
   });
 
   app.post('/api/ai/compliance-anomaly', async (req, res) => {
+    const body = req.body ?? {};
+    const guard = validatePromptSafety(JSON.stringify(body).slice(0, 4000));
+    if (!guard.allowed) {
+      res.status(400).json({ error: guard.reason });
+      return;
+    }
+
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -260,8 +330,6 @@ Produce a balanced relative-credit comparison highlighting covenant strength, ma
       });
       return;
     }
-
-    const body = req.body ?? {};
     const clean = (val: unknown, max = 300) => sanitizeRestrictedData(String(val ?? '').slice(0, max));
     const exceptionsSummary = Array.isArray(body.exceptions)
       ? body.exceptions.slice(0, 10).map((e: unknown) => clean(JSON.stringify(e), 220)).join('\n')
@@ -335,6 +403,15 @@ Identify cross-domain patterns (e.g., stale pricing impacting risk or breaks sha
   });
 
   app.post('/api/ai/copilot', async (req, res) => {
+    const body = req.body ?? {};
+    const domain = String(body.domain ?? '').trim();
+    const rawQuestion = String(body.question ?? '').trim().slice(0, 1200);
+    const guard = validatePromptSafety(`${rawQuestion} ${String(body.contextSummary ?? '').slice(0, 1200)}`);
+    if (!guard.allowed) {
+      res.status(400).json({ error: guard.reason });
+      return;
+    }
+
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -343,9 +420,7 @@ Identify cross-domain patterns (e.g., stale pricing impacting risk or breaks sha
       return;
     }
 
-    const body = req.body ?? {};
-    const domain = String(body.domain ?? '').trim();
-    const question = sanitizeRestrictedData(String(body.question ?? '').trim().slice(0, 1200));
+    const question = sanitizeRestrictedData(rawQuestion);
     const contextSummary = sanitizeRestrictedData(String(body.contextSummary ?? '').trim().slice(0, 2400));
 
     const allowedDomains = ['Research & Thesis', 'Portfolio & Scenario', 'Compliance & Policy'];

@@ -180,6 +180,9 @@ export interface Security {
   issueSizeUsdM: number;
   benchmarkWeightPct: number;
   esgScore?: 'AAA' | 'AA' | 'A' | 'BBB' | 'BB' | 'Excluded';
+  figi?: string;
+  callFeature?: string;
+  lifecycleStatus?: 'Active' | 'Maturing < 12M' | 'Called / Redeemed';
 }
 
 export interface Position {
@@ -1272,6 +1275,110 @@ export interface PlatformFeatureRecord {
   lastQuarterlyReview: string;
   evidenceRef: string;
 }
+
+export interface ResearchDocumentRecord {
+  id: string;
+  title: string;
+  issuerId: string;
+  issuerName: string;
+  sector: FixedIncomeSector;
+  docType: '10-Q / Filing' | 'Rating Agency Action' | 'Sector Research' | 'Covenant Memorandum';
+  classification: 'Public' | 'Internal' | 'Confidential' | 'Restricted MNPI';
+  ingestedAt: string;
+  retentionPolicy: string;
+  disposeAfter: string;
+  status: 'Retained' | 'Pending Disposal' | 'Disposed';
+}
+
+export interface IamAbacPolicyEntry {
+  id: string;
+  role: UserRole;
+  ssoProvider: 'Enterprise Okta SAML';
+  mfaEnforced: boolean;
+  allowedClients: string;
+  allowedPortfolios: string;
+  jurisdictionScope: string;
+  objectLevelAuth: string;
+  propertyMasking: string;
+  lastQuarterlyAccessReview: string;
+  reviewStatus: 'Certified' | 'Review Due';
+}
+
+export interface PrivilegedAccessRequest {
+  id: string;
+  requester: string;
+  role: UserRole;
+  accessType: 'Just-in-Time (JIT)' | 'Break-Glass Emergency';
+  targetSystem: string;
+  incidentRef?: string;
+  timeWindowMinutes: number;
+  justification: string;
+  status: 'Pending Approval' | 'Active Window' | 'Expired / Revoked';
+  approvedBy?: string;
+  sessionRecorded: boolean;
+  credentialRotatedAt: string;
+  expiresAt?: string;
+}
+
+export interface ReportScheduleItem {
+  id: string;
+  reportName: string;
+  category: 'Client' | 'Risk' | 'Compliance' | 'Operations' | 'Executive / Board';
+  frequency: 'Daily' | 'Weekly' | 'Monthly' | 'Quarterly';
+  recipients: string;
+  nextScheduledRun: string;
+  lastDeliveredAt: string;
+  reconciliationStatus: 'Reconciled' | 'Pending Recon';
+  status: 'On Schedule' | 'Delivered';
+}
+
+export interface FirmPolicyRecord {
+  id: string;
+  title: string;
+  owner: string;
+  version: string;
+  effectiveDate: string;
+  controlCount: number;
+  approvalStatus: 'Approved' | 'Pending Review';
+  lastTestedAt: string;
+  nextTestDue: string;
+}
+
+export interface ControlTestEvidenceRecord {
+  id: string;
+  controlId: string;
+  policyId: string;
+  controlName: string;
+  owner: string;
+  frequency: 'Daily' | 'Weekly' | 'Monthly' | 'Quarterly';
+  lastTestedAt: string;
+  result: 'Pass' | 'Exception Open';
+  evidenceSummary: string;
+}
+
+export interface GovernanceNotification {
+  id: string;
+  timestamp: string;
+  severity: 'Critical' | 'Warning' | 'Info';
+  recipientRole: UserRole;
+  channel: 'Platform Alert' | 'Compliance Queue' | 'Custodian / Ops Feed';
+  subject: string;
+  linkedEntity: string;
+  acknowledged: boolean;
+}
+
+export interface AiFoundationAsset {
+  id: string;
+  assetType: 'Agent' | 'Prompt' | 'Dataset' | 'Tool';
+  name: string;
+  version: string;
+  owner: string;
+  classification: 'Public' | 'Internal' | 'DA-09 PII Masked';
+  permittedScope: string;
+  guardrailPolicy: string;
+  status: 'Active' | 'Restricted' | 'Pending Review';
+}
+
 
 
 

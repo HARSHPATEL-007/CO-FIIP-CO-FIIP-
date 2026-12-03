@@ -1,0 +1,795 @@
+﻿1. Objective 
+Phase 1 establishes the secure, governed foundation for a client-owned fixed-income asset manager. It delivers reliable data ingestion, identity and access management, portfolio and risk data models, core risk controls, reporting, and the operational controls required before scaling investment workflow or AI capabilities. 
+The phase should prioritize data quality, security, auditability, and controlled workflows over advanced analytics or autonomous AI. Every feature must have an owner, data classification, permission model, audit trail, and acceptance test before production release. 
+2. Phase 1 scope 
+Capability 
+	Objective 
+	Core features
+	Data foundation
+	Ingest, validate, reconcile, and govern investment data
+	Market data, security master, custodian, broker, research
+	Security 
+foundation
+	Protect identity, access, data, and 
+infrastructure
+	IAM, encryption, network, monitoring, logging
+	Portfolio 
+foundation
+	Maintain portfolios, positions, cash, and mandates
+	Portfolio model, holdings, cash, mandates
+	Risk foundation
+	Monitor market, credit, liquidity, and concentration risk
+	Risk dashboard, limits, stress testing
+	Reporting 
+foundation
+	Produce reliable client, risk, and 
+management reporting
+	Reporting engine, dashboards, document management
+	Governance 
+foundation
+	Maintain controls, evidence, and 
+auditability
+	Policy, control, issue, audit, and workflow
+	
+
+
+
+3. Feature roadmap
+Feature group 
+	Features 
+	Priority
+	Data ingestion 
+	Market data, security master, custodian, broker, research 
+	Must have
+	Data quality 
+	Validation, reconciliation, exception, lineage 
+	Must have
+	Identity and access 
+	SSO, MFA, RBAC, ABAC, audit 
+	Must have
+	Portfolio model 
+	Portfolio, holdings, cash, mandates, benchmarks 
+	Must have
+	Risk management 
+	Risk dashboard, limits, stress testing 
+	Must have
+	
+
+
+
+Feature group 
+	Features 
+	Priority
+	Reporting 
+	Client, risk, management, and regulatory reporting 
+	Must have
+	Governance 
+	Policy, control, issue, audit, workflow 
+	Must have
+	AI foundation 
+	AI inventory, data boundaries, guardrails 
+	Should have
+	
+
+
+
+4. Data-ingestion features 
+4.1 Market-data ingestion 
+Feature 
+	Description 
+	Acceptance criteria
+	Price ingestion
+	Ingest bond prices, yields, spreads, and curves
+	Prices are complete, timely, and reconciled
+	Curve ingestion 
+	Ingest yield curves and discount curves 
+	Curves are complete and reconciled
+	Rating ingestion 
+	Ingest ratings from approved providers 
+	Ratings are current and reconciled
+	Index ingestion 
+	Ingest benchmark and index data 
+	Indices are complete and reconciled
+	Reference-data 
+ingestion
+	Ingest issuer, sector, country, and currency data
+	Reference data is complete and reconciled
+	Data-quality 
+monitoring
+	Detect missing, stale, duplicate, and 
+inconsistent data
+	Exceptions are created and routed
+	Data-lineage tracking 
+	Track source-to-report lineage 
+	Every report can be traced to source
+	
+
+
+
+4.2 Security-master feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Instrument master
+	Maintain bonds, notes, and other 
+instruments
+	No duplicate securities or missing 
+identifiers
+	Issuer master 
+	Maintain issuers, sectors, and countries 
+	Issuer data is complete and reconciled
+	Identifier mapping 
+	Map ISIN, CUSIP, FIGI, and internal IDs 
+	Identifiers are mapped and reconciled
+	Coupon and 
+maturity
+	Maintain coupon, maturity, and call 
+features
+	Terms are complete and reconciled
+	Rating history 
+	Maintain rating history and changes 
+	Rating history is complete and auditable
+	Security lifecycle
+	Manage issuance, maturity, and 
+redemption
+	Lifecycle events are tracked and 
+auditable
+	
+
+
+
+4.3 Custodian-feed feature
+Feature 
+	Description 
+	Acceptance criteria
+	Holdings ingestion 
+	Ingest holdings, cash, and positions 
+	Holdings reconcile with custodian
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Transaction ingestion
+	Ingest trades, settlements, and corporate actions
+	Transactions reconcile with 
+custodian
+	Cash ingestion 
+	Ingest cash balances and movements 
+	Cash reconciles with custodian
+	Corporate-action 
+ingestion
+	Ingest dividends, coupons, and events 
+	Events are validated and auditable
+	Reconciliation 
+	Reconcile holdings, cash, and transactions
+	Exceptions are routed and 
+resolved
+	Exception workflow 
+	Manage reconciliation exceptions
+	Exceptions have owner and due date
+	
+
+
+
+4.4 Broker-feed feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Execution ingestion 
+	Ingest executions and fills 
+	Executions reconcile with broker
+	Confirmation 
+ingestion
+	Ingest confirmations and allocations 
+	Confirmations reconcile with broker
+	Settlement ingestion 
+	Ingest settlement status and exceptions 
+	Settlements reconcile with broker
+	Trade capture
+	Capture trades, allocations, and 
+confirmations
+	Trades are complete and auditable
+	Reconciliation
+	Reconcile trades, allocations, and 
+settlements
+	Exceptions are routed and resolved
+	Exception workflow 
+	Manage trade and settlement exceptions
+	Exceptions have owner and due date
+	
+
+
+
+4.5 Research-ingestion feature
+Feature 
+	Description 
+	Acceptance criteria
+	Research-document 
+ingestion
+	Ingest research documents and 
+reports
+	Documents are classified and 
+searchable
+	Rating ingestion 
+	Ingest ratings and rating changes 
+	Ratings are current and reconciled
+	Issuer-data ingestion 
+	Ingest issuer profiles and credit data 
+	Issuer data is complete and reconciled
+	Document classification
+	Classify documents by type and 
+sensitivity
+	Documents are classified and retained
+	Document search
+	Search documents by issuer, sector, and date
+	Search results are accurate and 
+auditable
+	Document retention 
+	Apply retention and deletion rules
+	Documents are retained and disposed per policy
+	
+
+
+
+5. Data-quality features 
+5.1 Data-validation feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Schema validation 
+	Validate data structure and types 
+	Invalid data is rejected or flagged
+	Range validation 
+	Validate numeric and date ranges 
+	Invalid data is rejected or flagged
+	Completeness validation 
+	Detect missing fields and records 
+	Missing data is flagged
+	Uniqueness validation 
+	Detect duplicate records 
+	Duplicates are flagged
+	Consistency validation 
+	Detect inconsistent data across systems 
+	Inconsistencies are flagged
+	Timeliness validation 
+	Detect stale or late data 
+	Stale data is flagged
+	Exception workflow 
+	Manage validation exceptions 
+	Exceptions have owner and due date
+	
+
+
+
+5.2 Reconciliation feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Holdings reconciliation 
+	Reconcile holdings with custodian 
+	Exceptions are routed and resolved
+	Cash reconciliation 
+	Reconcile cash with custodian 
+	Exceptions are routed and resolved
+	Trade reconciliation 
+	Reconcile trades with broker 
+	Exceptions are routed and resolved
+	NAV reconciliation 
+	Reconcile NAV with administrator 
+	Exceptions are routed and resolved
+	Market-data reconciliation 
+	Reconcile market data with source 
+	Exceptions are routed and resolved
+	Exception workflow 
+	Manage reconciliation exceptions 
+	Exceptions have owner and due date
+	
+
+
+
+5.3 Data-lineage feature
+Feature 
+	Description 
+	Acceptance criteria
+	Source-to-report 
+lineage
+	Track lineage from source to report 
+	Every report can be traced to source
+	Transformation lineage
+	Track transformations and business rules
+	Transformations are documented and auditable
+	Data-quality lineage 
+	Link lineage to quality rules 
+	Quality rules are traceable
+	AI lineage
+	Track lineage to AI prompts and 
+outputs
+	AI outputs are traceable
+	Lineage visualization 
+	Visualize lineage and dependencies 
+	Lineage is searchable and auditable
+	Lineage monitoring 
+	Detect broken or missing lineage 
+	Breaks are flagged and routed
+	
+
+
+
+6. Identity-and-access features 
+6.1 IAM feature 
+Feature 
+	Description 
+	Acceptance criteria
+	SSO 
+	Use enterprise SSO for all human access 
+	Users authenticate through SSO
+	MFA 
+	Require MFA for privileged and remote access 
+	MFA is enforced
+	RBAC 
+	Assign permissions through roles
+	Users have least-privilege 
+access
+	ABAC
+	Enforce attributes such as client, portfolio, and jurisdiction
+	Access is restricted by 
+attributes
+	Object-level 
+authorization
+	Validate every client-supplied object ID
+	Users cannot access other 
+portfolios
+	Property-level 
+authorization
+	Restrict sensitive fields by role and purpose
+	Sensitive fields are masked or restricted
+	Access review 
+	Review access quarterly
+	Access is reviewed and 
+remediated
+	Audit trail 
+	Log authentication, authorization, and access 
+	Every access event is logged
+	
+
+
+
+6.2 Privileged-access feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Just-in-time 
+access
+	Grant privileged access only for approved time windows
+	Access is time-bound and 
+approved
+	Approval workflow 
+	Require approval for privileged access 
+	Access is approved and auditable
+	Session recording 
+	Record privileged sessions where feasible 
+	Sessions are recorded and retained
+	Break-glass 
+access
+	Use incident-linked, time-bound emergency access
+	Access is incident-linked and 
+reviewed
+	Credential rotation 
+	Rotate privileged credentials automatically 
+	Credentials are rotated per policy
+	Access review 
+	Review privileged access monthly 
+	Access is reviewed and remediated
+	
+
+
+
+7. Portfolio-model features 
+7.1 Portfolio feature
+Feature 
+	Description 
+	Acceptance criteria
+	Portfolio model
+	Maintain portfolios, positions, cash, and benchmarks
+	Portfolio holdings reconcile with custodian
+	Position management 
+	Maintain positions, lots, and cost basis 
+	Positions reconcile with custodian
+	Cash management 
+	Maintain cash balances and movements 
+	Cash reconciles with custodian
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Benchmark 
+management
+	Maintain benchmarks and index data 
+	Benchmarks reconcile with source
+	Mandate management
+	Maintain mandates, constraints, and 
+guidelines
+	Mandates are enforced and 
+auditable
+	Portfolio hierarchy 
+	Support portfolios, sleeves, and strategies
+	Hierarchy is consistent and 
+auditable
+	
+
+
+
+7.2 Portfolio-construction feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Portfolio 
+construction
+	Construct portfolios by duration, credit, sector, and liquidity
+	Portfolio meets mandate constraints
+	Constraint 
+checking
+	Check duration, credit, sector, and liquidity constraints
+	Violations are flagged
+	Optimization 
+	Optimize portfolio construction 
+	Results are reproducible and auditable
+	Scenario analysis
+	Analyze rate, spread, credit, and liquidity scenarios
+	Results are reproducible and auditable
+	Rebalancing 
+	Recommend and execute rebalancing
+	Recommendations respect limits and approvals
+	What-if analysis 
+	Test hypothetical trades and allocations
+	Results are clearly labeled as 
+hypothetical
+	
+
+
+
+8. Risk-management features 
+8.1 Risk-dashboard feature
+Feature 
+	Description 
+	Acceptance criteria
+	Risk dashboard
+	Display market, credit, liquidity, and 
+concentration risk
+	Risk metrics reconcile with 
+source data
+	Market-risk metrics 
+	Display duration, convexity, and yield risk
+	Metrics reconcile with market data
+	Credit-risk metrics 
+	Display ratings, spreads, and credit exposure
+	Metrics reconcile with source data
+	Liquidity-risk metrics 
+	Display liquidity, turnover, and trade size 
+	Metrics reconcile with holdings
+	Concentration-risk 
+metrics
+	Display issuer, sector, and country 
+concentration
+	Metrics reconcile with holdings
+	Risk-alerting 
+	Alert on risk breaches and anomalies 
+	Alerts are routed to owners
+	
+
+
+
+8.2 Limit-monitoring feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Limit definition
+	Define duration, credit, issuer, sector, and liquidity limits
+	Limits are versioned and 
+auditable
+	Limit monitoring 
+	Monitor limits in real time or near real time 
+	Breaches trigger alerts
+	Limit breach 
+workflow
+	Manage limit breaches and approvals
+	Breaches have owner and due date
+	Limit reporting 
+	Report limit utilization and breaches
+	Reports reconcile and are 
+auditable
+	Limit exception 
+	Manage limit exceptions
+	Exceptions have owner and 
+expiry
+	Limit audit 
+	Log limit changes and approvals 
+	Changes are auditable
+	
+
+
+
+8.3 Stress-testing feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Scenario definition
+	Define rate, spread, credit, and liquidity scenarios
+	Scenarios are versioned and 
+auditable
+	Stress testing 
+	Run stress tests on portfolios
+	Results are reproducible and 
+auditable
+	Reverse stress 
+testing
+	Identify scenarios that breach risk appetite
+	Scenarios are documented and 
+reviewed
+	Scenario library 
+	Maintain scenario library and templates
+	Scenarios are versioned and 
+auditable
+	Stress reporting 
+	Generate stress-test reports 
+	Reports reconcile and are auditable
+	Stress alerting 
+	Alert on stress-test breaches 
+	Alerts are routed to owners
+	
+
+
+
+9. Reporting features 
+9.1 Client-reporting feature
+Feature 
+	Description 
+	Acceptance criteria
+	Holdings report 
+	Generate holdings and allocation reports 
+	Reports reconcile with custodian
+	Performance 
+report
+	Generate performance and attribution reports
+	Reports reconcile with source data
+	Risk report 
+	Generate risk and exposure reports 
+	Reports reconcile with risk data
+	Compliance report 
+	Generate compliance and limit reports
+	Reports reconcile with compliance data
+	Client portal 
+	Provide client access to reports 
+	Access is authorized and auditable
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Report scheduling 
+	Schedule and distribute reports 
+	Reports are delivered on time
+	
+
+
+
+9.2 Management-reporting feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Management 
+dashboard
+	Display portfolio, risk, and operational metrics
+	Metrics reconcile with source data
+	Risk dashboard 
+	Display risk appetite and tolerance 
+	Metrics reconcile with risk data
+	Compliance dashboard 
+	Display compliance and limit status
+	Metrics reconcile with compliance data
+	Operations dashboard
+	Display reconciliation and settlement status
+	Metrics reconcile with operations data
+	Executive reporting 
+	Generate executive and board reports 
+	Reports reconcile and are approved
+	Report scheduling 
+	Schedule and distribute reports 
+	Reports are delivered on time
+	
+
+
+
+10. Governance features 
+10.1 Policy-and-control feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Policy repository 
+	Maintain policies, versions, and approvals 
+	Policies are versioned and approved
+	Control inventory
+	Maintain controls, owners, and test 
+frequency
+	Controls are versioned and 
+auditable
+	Control testing 
+	Test controls and retain evidence
+	Every control has evidence and 
+result
+	Issue management 
+	Track findings, remediation, and closure 
+	Every issue has owner and due date
+	Exception 
+management
+	Track exceptions and approvals 
+	Exceptions have owner and expiry
+	Audit trail 
+	Log policy, control, and issue changes 
+	Changes are auditable
+	
+
+
+
+10.2 Workflow feature
+Feature 
+	Description 
+	Acceptance criteria
+	Approval workflow
+	Manage approvals for trades, limits, and access
+	Approvals are auditable
+	Exception workflow 
+	Manage exceptions and remediation 
+	Exceptions have owner and due date
+	Incident workflow 
+	Manage incidents, containment, and recovery 
+	Incidents have timeline and evidence
+	Change workflow 
+	Manage changes, approvals, and deployments 
+	Changes are auditable
+	
+
+
+
+Feature 
+	Description 
+	Acceptance criteria
+	Task workflow 
+	Manage tasks, owners, and due dates 
+	Tasks are tracked and auditable
+	Notification 
+workflow
+	Notify owners and stakeholders
+	Notifications are logged and 
+auditable
+	
+
+
+
+11. AI-foundation features 
+11.1 AI-inventory feature 
+Feature 
+	Description 
+	Acceptance criteria
+	AI-model inventory 
+	Maintain models, versions, and owners 
+	Models are versioned and auditable
+	AI-agent inventory 
+	Maintain agents, tools, and permissions 
+	Agents are versioned and auditable
+	Prompt inventory 
+	Maintain prompts, versions, and guardrails 
+	Prompts are versioned and auditable
+	Dataset inventory 
+	Maintain datasets, sources, and lineage 
+	Datasets are versioned and auditable
+	Tool inventory
+	Maintain tools, permissions, and 
+integrations
+	Tools are versioned and auditable
+	AI-use-case 
+inventory
+	Maintain use cases, approvals, and risk tiers
+	Use cases are versioned and 
+auditable
+	
+
+
+
+11.2 AI-guardrail feature 
+Feature 
+	Description 
+	Acceptance criteria
+	Data-boundary enforcement 
+	Restrict AI to approved data sources 
+	Data boundaries are enforced
+	Tool-boundary enforcement 
+	Restrict AI to approved tools 
+	Tool boundaries are enforced
+	Prompt validation 
+	Validate prompts for malicious patterns 
+	Invalid prompts are blocked
+	Output validation 
+	Validate outputs before executing actions 
+	Invalid outputs are blocked
+	Human-approval workflow 
+	Require approval for material actions 
+	Approvals are auditable
+	Audit trail 
+	Log prompts, outputs, and tool calls 
+	Every AI event is logged
+	
+
+
+
+12. Phase 1 requirements
+ID 
+	Requirement 
+	Priority
+	P1-01 
+	Ingest market data, security master, custodian, broker, and research data 
+	Must have
+	P1-02 
+	Validate, reconcile, and monitor data quality 
+	Must have
+	P1-03 
+	Maintain data lineage from source to report 
+	Must have
+	P1-04 
+	Enforce SSO, MFA, RBAC, and ABAC 
+	Must have
+	P1-05 
+	Maintain portfolio, holdings, cash, and mandate data 
+	Must have
+	P1-06 
+	Monitor market, credit, liquidity, and concentration risk 
+	Must have
+	
+
+
+
+ID 
+	Requirement 
+	Priority
+	P1-07 
+	Enforce limits and manage breaches 
+	Must have
+	P1-08 
+	Run stress tests and reverse stress tests 
+	Must have
+	P1-09 
+	Generate client, risk, and management reports 
+	Must have
+	P1-10 
+	Maintain policies, controls, issues, and audit trail 
+	Must have
+	P1-11 
+	Maintain AI inventory and guardrails 
+	Should have
+	P1-12 
+	Support workflows, approvals, and notifications 
+	Must have
+	
+
+
+
+13. Acceptance criteria
+Market data, security master, custodian, broker, and research data are ingested and reconciled. 
+Data quality is monitored and exceptions are routed. 
+Data lineage is maintained from source to report. 
+Users authenticate through SSO and MFA. 
+Users have least-privilege access based on role and attributes. 
+Portfolios, holdings, cash, and mandates are maintained and reconciled. Market, credit, liquidity, and concentration risk are monitored. 
+Limits are enforced and breaches are managed. 
+Stress tests and reverse stress tests are run and reported. 
+Client, risk, and management reports are generated and reconciled. Policies, controls, issues, and audit trail are maintained. 
+AI inventory and guardrails are maintained. 
+Workflows, approvals, and notifications are supported.
